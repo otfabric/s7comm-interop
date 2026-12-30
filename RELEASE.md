@@ -18,6 +18,18 @@ one section per version, newest first, each ending with a `---` line, and no
 
 Tags are immutable. A fix is a new version.
 
+**A package that does not exist yet.** The two architectures of an image are
+built at the same time and pushed to the same package. When the release is the
+first to publish it, both pushes try to create it, and GHCR can refuse one with
+`denied` at the manifest. This happened with v0.10.0, the first release under
+the new names: the native arm64 push was refused 0.1 seconds after the amd64
+push began. Nothing is published then, because the version tags, the git tag
+and the GitHub release come after both builds. The package does exist after the
+first attempt, so *Re-run failed jobs* on the same run finishes the release
+from the same commit. It cannot happen again for a package that is there. A
+`denied` for an existing package has another cause, such as the package's
+access settings: do not repeat the run for it.
+
 ---
 
 ## v0.10.0
