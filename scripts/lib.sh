@@ -19,7 +19,9 @@ log() { echo "[$(basename "$0" .sh)] $*" >&2; }
 
 # image_of <adapter>: ADAPTER_IMAGE_<adapter> names an image outside the release
 # set, which this repository's scripts know nothing about.
+# python-stock is the image of python with python-snap7's own handlers.
 image_of() {
+  set -- "${1%-stock}"
   local override="ADAPTER_IMAGE_$1"
   if [[ -n "${!override:-}" ]]; then
     echo "${!override}"
@@ -45,6 +47,7 @@ require_tools() {
 start_server() {
   local adapter="$1" port="$2" fixture="$3"
   shift 3
+  [[ "${adapter}" != *-stock ]] || set -- -e SNAP_INTEROP_PYTHON_SERVER=stock "$@"
   local publish=()
   [[ -z "${port}" ]] || publish=(-p "127.0.0.1:${port}:102")
   "${DOCKER}" run -d --platform="${BUILD_PLATFORM}" \

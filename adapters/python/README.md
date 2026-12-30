@@ -20,6 +20,10 @@ SNAP_INTEROP_LOG_FORMAT
 SNAP_INTEROP_STATE_PATH
 ```
 
+and one of its own: `SNAP_INTEROP_PYTHON_SERVER=stock` serves with python-snap7's own
+handlers instead of `InteropServer`
+([Who answers](../../docs/COMPATIBILITY.md#who-answers)).
+
 Upstream calls are isolated in `snap7_interop_server.adapter` /
 `snap7_interop_server.server.InteropServer` (OOR, bit mask, read-only reject).
 

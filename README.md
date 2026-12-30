@@ -91,7 +91,7 @@ make interop-clients         # every client against every server
 To test a server of your own, point a client at it:
 
 ```bash
-docker run --rm --cap-drop ALL --cap-add NET_BIND_SERVICE --add-host host.docker.internal:host-gateway \
+docker run --rm --cap-drop ALL --add-host host.docker.internal:host-gateway \
   ghcr.io/otfabric/s7comm-interop-native:0.10.0 client identity --host host.docker.internal --port 1102
 ```
 
@@ -250,6 +250,7 @@ make images             # build every adapter image (ADAPTERS, default: native p
 make smoke              # container-contract smoke test of each (scripts/smoke.sh <adapter>)
 make interop            # every case of tests/cases.tsv on both servers (scripts/interop.sh native python)
 make interop-clients    # every client against every server (scripts/interop-clients.sh native python)
+make interop-stock      # the fixtures against python-snap7's own handlers
 make documents          # check reports/results.json against the schema and the run rules
 make capabilities       # the capability tokens every server is run with
 make candidate-python CANDIDATE_VERSION=<v>  # smoke a newer python-snap7 (pins untouched)

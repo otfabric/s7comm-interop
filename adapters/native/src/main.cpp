@@ -15,6 +15,10 @@
 #include <thread>
 #include <vector>
 
+#include <linux/capability.h>
+#include <sys/syscall.h>
+#include <unistd.h>
+
 #include "snap7.h"
 
 namespace {
@@ -26,6 +30,20 @@ void OnSignal(int) { g_stop.store(true); }
 std::string EnvOr(const char* key, const char* fallback) {
   const char* v = std::getenv(key);
   return (v && *v) ? std::string(v) : std::string(fallback);
+}
+
+// The executable's file capability is permitted, not effective, so that a client
+// runs without it: the kernel refuses to start a program whose effective
+// capability the container does not have. The server raises it for its port.
+// Without it the port may still be allowed; Srv_StartTo reports it if not.
+void RaiseBindCapability() {
+  __user_cap_header_struct header{_LINUX_CAPABILITY_VERSION_3, 0};
+  __user_cap_data_struct data[2]{};
+  if (syscall(SYS_capget, &header, data) != 0) {
+    return;
+  }
+  data[0].effective |= data[0].permitted & (1U << CAP_NET_BIND_SERVICE);
+  syscall(SYS_capset, &header, data);
 }
 
 int AreaCodeFor(const std::string& type) {
@@ -323,6 +341,7 @@ int main(int argc, char** argv) {
       "\"listen_address\": \"" + listen_addr +
           "\", \"port\": " + std::to_string(port));
 
+  RaiseBindCapability();
   err = Srv_StartTo(server, listen_addr.c_str());
   if (err != 0) {
     char text[256];

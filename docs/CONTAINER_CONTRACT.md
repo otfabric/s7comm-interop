@@ -13,7 +13,7 @@ Added in 1.2, for the two references. The otfabric image has `version` only.
 | `print-capabilities` | Prints its roles, its capability tokens per role and its client operations ([capabilities-v1](../schemas/capabilities-v1.schema.json)) |
 | `client <operation> --host HOST [options]` | Runs one operation of the implementation's own client and prints one document ([client-result-v1](../schemas/client-result-v1.schema.json)) |
 
-Run a client with the container options of a server, `--cap-add NET_BIND_SERVICE` included: the executables carry that file capability, and without it the kernel refuses to start them.
+A client needs no capability: run it with `--cap-drop ALL`, and `--security-opt no-new-privileges` if you like. Only a server uses one ([Privileges](#privileges)).
 
 ### Client operations
 
@@ -53,6 +53,7 @@ A client reports, it does not judge: `run-fixture` never reads an expected value
 | `SNAP_INTEROP_PORT` | `102` | Listen port, 1..65535. |
 | `SNAP_INTEROP_LOG_FORMAT` | `json` | Log format. |
 | `SNAP_INTEROP_STATE_PATH` | `/run/snap-interop/state.json` | Atomic diagnostic state snapshot. |
+| `SNAP_INTEROP_PYTHON_SERVER` | `adapter` | Python image only, since 1.2. `adapter`: the adapter answers Read Var and Write Var, aligned with native Snap7. `stock`: python-snap7's own handlers do ([COMPATIBILITY.md](COMPATIBILITY.md#who-answers)). |
 
 Publish a non-privileged host port (suggested: `1102` for native, `2102` for python).
 
@@ -63,6 +64,18 @@ Publish a non-privileged host port (suggested: `1102` for native, `2102` for pyt
 - `SIGTERM` stops the server cleanly (`server_stopping`, `server_stopped` in the python server).
 - Both images have a Docker health check on a TCP connect to `SNAP_INTEROP_PORT`.
 - Compose and the smoke tests run them with a read-only root filesystem, `cap_drop: ALL` and `NET_BIND_SERVICE`.
+
+## Privileges
+
+All roles run as an unprivileged user.
+
+| Role | Capability |
+|---|---|
+| Client, `version`, `print-capabilities` | none |
+| Server on a port from 1024 | none |
+| Server on port 102 | `NET_BIND_SERVICE` where the kernel reserves the ports below 1024. Docker's default for a container's own network reserves none; `--network host` and other runtimes can |
+
+In the references the capability is permitted to the executable, not effective, since 1.2: the server raises it before it binds, a client never does, and the program starts without it. Before 1.2 it was effective, and the kernel refused to start the images without `NET_BIND_SERVICE`. The otfabric image has no file capability, so it needs a runtime that does not reserve port 102, or another `SNAP_INTEROP_PORT`.
 
 ## Log
 

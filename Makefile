@@ -238,6 +238,9 @@ candidate-python: probe-bin ## Build + smoke the Python image at a python-snap7 
 interop: images probe-bin ## Cross-stack self-test: every case of tests/cases.tsv on the two ADAPTERS (FIXTURE=id optional)
 	@scripts/interop.sh $(ADAPTERS)
 
+interop-stock: images probe-bin ## The cases against python-snap7's own handlers instead of the adapter's (docs/COMPATIBILITY.md)
+	@REPORT_DIR=$(REPORT_DIR)/stock scripts/interop.sh native python-stock
+
 interop-clients: images probe-bin ## Every client adapter against every server adapter (FIXTURE=id optional)
 	@scripts/interop-clients.sh $(ADAPTERS)
 

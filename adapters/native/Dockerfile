@@ -70,7 +70,7 @@ COPY --from=adapter-build /opt/s7comm-interop/bin/s7comm-interop-native /usr/loc
 
 RUN echo "/usr/local/lib" > /etc/ld.so.conf.d/snap7.conf \
     && ldconfig \
-    && setcap 'cap_net_bind_service=+ep' /usr/local/bin/s7comm-interop-native \
+    && setcap 'cap_net_bind_service=p' /usr/local/bin/s7comm-interop-native \
     && mkdir -p /run/snap-interop /fixtures \
     && chown snap:snap /run/snap-interop
 

@@ -44,11 +44,10 @@ wait_ready() { # <container>
 run_client() { # <client> <server container> <document> <client args...>
   local client="$1" cid="$2" doc="$3"
   shift 3
-  # The options of a server: the images carry a file capability, and the kernel
-  # refuses to run them without it.
+  # A client gets no capability at all.
   "${DOCKER}" run --rm --platform="${BUILD_PLATFORM}" --network "container:${cid}" \
     -v "${ROOT}/fixtures/compiled:/fixtures:ro" \
-    --read-only --cap-drop ALL --cap-add NET_BIND_SERVICE \
+    --read-only --cap-drop ALL --security-opt no-new-privileges \
     --label "s7comm-interop.run=$$" \
     "$(image_of "${client}")" client "$@" --host 127.0.0.1 </dev/null >"${doc}" 2>"${doc%.json}.log"
 }

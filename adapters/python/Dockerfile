@@ -54,8 +54,9 @@ RUN rm -rf /usr/local/lib/python3.12/site-packages/pip \
       /usr/local/lib/python3.12/site-packages/pip-*.dist-info \
       /usr/local/bin/pip /usr/local/bin/pip3 /usr/local/bin/pip3.12
 
-# Allow binding port 102 without a permanent root process when the kernel honors file caps.
-RUN setcap 'cap_net_bind_service=+ep' /usr/local/bin/python3.12 || true
+# Port 102 without root. Permitted, not effective: the server raises it (capability.py),
+# and a client starts without it.
+RUN setcap 'cap_net_bind_service=p' /usr/local/bin/python3.12
 
 ENV SNAP_INTEROP_FIXTURE=/fixtures/basic-db.compiled.json \
     SNAP_INTEROP_LISTEN_ADDRESS=0.0.0.0 \

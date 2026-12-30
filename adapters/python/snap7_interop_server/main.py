@@ -8,6 +8,7 @@ import sys
 import threading
 
 from snap7_interop_server.adapter import Snap7ServerAdapter
+from snap7_interop_server.capability import raise_bind_capability
 from snap7_interop_server.client import run_command
 from snap7_interop_server.fixture import load_compiled_fixture
 from snap7_interop_server.log import log_event
@@ -29,6 +30,10 @@ def main() -> None:
     listen_address = os.environ.get("SNAP_INTEROP_LISTEN_ADDRESS", "0.0.0.0")
     port_s = os.environ.get("SNAP_INTEROP_PORT", "102")
     state_path = os.environ.get("SNAP_INTEROP_STATE_PATH", "/run/snap-interop/state.json")
+
+    handlers = os.environ.get("SNAP_INTEROP_PYTHON_SERVER") or "adapter"
+    if handlers not in ("adapter", "stock"):
+        raise SystemExit("SNAP_INTEROP_PYTHON_SERVER is adapter or stock")
 
     try:
         port = int(port_s)
@@ -57,7 +62,7 @@ def main() -> None:
         log_event("error", "fatal_error", fixture.id, error=str(exc))
         raise SystemExit(1) from exc
 
-    adapter = Snap7ServerAdapter()
+    adapter = Snap7ServerAdapter(stock=handlers == "stock")
     stop = threading.Event()
 
     def _handle_signal(signum: int, frame: object) -> None:
@@ -76,7 +81,9 @@ def main() -> None:
             fixture.id,
             listen_address=listen_address,
             port=port,
+            handlers=handlers,
         )
+        raise_bind_capability()
         adapter.start()
         write_state_snapshot(state_path, fixture, "ready", counters)
         log_event("info", "server_ready", fixture.id, port=port)

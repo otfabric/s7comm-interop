@@ -26,7 +26,7 @@ by `make interop`. The canonical matrix (22 fixtures) passes on pinned
 | Pinned revision | `30f37da3114024a71ba93f7fd855c680b97a406f` (davenardella/snap7) | Native Dockerfile + `versions.yaml` |
 | License | LGPL-3.0-or-later | Dynamic link; notices in `THIRD_PARTY_NOTICES.md` and image `/usr/share/doc/snap7/` |
 | Architectures | One upstream makefile, `build/linux/makefile`, without architecture flags | `linux/amd64` and `linux/arm64` images |
-| Port 102 without root | `CAP_NET_BIND_SERVICE` via `setcap` / `cap_add` | Avoid permanent root |
+| Port 102 without root | `CAP_NET_BIND_SERVICE`, permitted by `setcap` and raised by the server only | [Privileges](CONTAINER_CONTRACT.md#privileges) |
 | Area registration | `Srv_RegisterArea` keeps caller-owned buffers | Do not reallocate registered vectors |
 | Access policy | RegisterArea ignores `access`; RO fixtures use ResourceLess RW callback | Rejected RO writes → item code `0x0A` → normalized `address-out-of-range` |
 | Out-of-range | RegisterArea path → item code `0x05` | Normalized `address-out-of-range` |
@@ -35,7 +35,7 @@ by `make interop`. The canonical matrix (22 fixtures) passes on pinned
 | Identify / SZL / CPU state | Answered since v0.10.0 with fixed values; the fork refused every SZL with `0xD402` | [Engineering operations](#engineering-operations) |
 | Multi-item jobs in read-only mode | Correct since v0.10.0. The fork crashed (SIGSEGV) on Read Var jobs of 11 items or more | None; checked with 9 to 20 items and with an answer beyond the PDU, on `linux/amd64` and `linux/arm64` |
 | Multi-item write after a REAL or CHAR item | The server looks for the next item in the wrong place and refuses it with `0x07` | `word-lengths` writes REAL alone. [davenardella/snap7#4](https://github.com/davenardella/snap7/issues/4), with the cause and a fix |
-| Refused read | Declares a data length of 4 and sends no data; a recorded S7-300 declares 0 | A client that checks the length refuses the answer ([below](#as-clients)) |
+| Refused read | Declares a data length of 4 and sends no data; a recorded S7-300 declares 0. [davenardella/snap7#48](https://github.com/davenardella/snap7/issues/48) | A client that checks the length refuses the answer ([below](#as-clients)) |
 | Word lengths in read-only mode | The ResourceLess callback refuses CHAR, INT and DINT items (`0x0A`) | `word-lengths` has no read-only area |
 | Event codes | Implementation diagnostics only | Not part of interop pass/fail |
 
@@ -55,6 +55,33 @@ by `make interop`. The canonical matrix (22 fixtures) passes on pinned
 | Timers / counters | **deferred** | Not in schema v1 |
 | Identify / SZL / CPU state | Answered with fixed values | [Engineering operations](#engineering-operations) |
 | Refused read | Stock and adapter differ; since v0.10.0 the adapter declares a data length of 0, as a recorded S7-300 does (before: 4, copied from Snap7) | `out-of-range` |
+
+## Who answers
+
+A result is evidence for the implementation that made the answer, and part of the
+answers are made by our adapters. This table says which.
+
+| Role | Made by the implementation | Made by our adapter |
+| --- | --- | --- |
+| native server | Everything on a fixture without a read-only area | On a fixture with one: the bytes of a read and the decision to refuse, in Snap7's callback. Snap7 makes the codes and the PDU |
+| python server | Connection, setup, PDU size, block functions, SZL | Every Read Var and Write Var answer (`InteropServer`), aligned with native Snap7 |
+| python server, `SNAP_INTEROP_PYTHON_SERVER=stock` | Everything | Nothing |
+| native client, python client | The requests, the decoding, the error | The name of the outcome (`docs/CONTAINER_CONTRACT.md`); the original is in `nativeError` and `error` |
+
+So a Read Var or Write Var result of the python server is not evidence for
+python-snap7 by itself. `make interop-stock` gives that evidence, in CI on both
+architectures, by running every fixture with python-snap7's own handlers:
+
+| Fixtures | Stock python-snap7 | What the pass of the python server rests on |
+| --- | --- | --- |
+| 20 of 22 | pass | python-snap7 gives the same result by itself: independent of Snap7 and of the adapter |
+| `read-only-reject`, `multi-item-read-only` | known difference: `0x03` instead of `0x0A` | the adapter: agreement with native Snap7 by construction |
+
+A recorded CPU 1214C sends `0x03`, as stock python-snap7 does
+([below](#write-to-a-read-only-area-0x03-and-0x0a)). The fixtures compare outcomes and
+bytes, not every byte of a PDU: the cases that the fixtures leave out are in the table
+of [Characterisation](#characterisation-of-the-schema-11-operations), whose python
+column is the adapter's.
 
 ## Capabilities
 
@@ -137,15 +164,15 @@ client passes 18 of 22 on its own server; the three multi-item fixtures and
 A pair of a client and a server from the same library is not independent
 evidence. The pairs that are: Snap7's client with python-snap7's server, and
 python-snap7's client with Snap7's server.
-Even there the refusals are weaker evidence: the python server adapter was made to
-refuse the way Snap7 does.
+Even there the answers of the python server are the adapter's
+([Who answers](#who-answers)).
 
 Known differences ([tests/known-client-differences.tsv](../tests/known-client-differences.tsv)):
 
 | Case | What happens | Side |
 | --- | --- | --- |
-| python-snap7's client reads out of range on Snap7's server | "Data item is truncated": the answer is `05 00 00 04` and has no data. The recorded S7-300 answers `0A 00 00 00` | Snap7's server |
-| Information about a block that does not exist, on Snap7's server | The answer starts with 12 zero bytes instead of an S7 header. Snap7's client does not check it; python-snap7 reports an invalid protocol ID | Snap7's server |
+| python-snap7's client reads out of range on Snap7's server | "Data item is truncated": the answer is `05 00 00 04` and has no data. The recorded S7-300 answers `0A 00 00 00`. [davenardella/snap7#48](https://github.com/davenardella/snap7/issues/48) | Snap7's server |
+| Information about a block that does not exist, on Snap7's server | The S7 header of the answer is never set, so it holds what was in memory: zeros, or the header of an earlier answer. Snap7's client does not check it; python-snap7 reports a protocol error. Recorded S7-300 CPUs answer with a header and 26 bytes. [davenardella/snap7#49](https://github.com/davenardella/snap7/issues/49) | Snap7's server |
 | Firmware version, on Snap7's server | Snap7's client says 32.9.9, python-snap7 3.2.6. Snap7's client takes the last 3 bytes of the list, here the record of the boot loader | Snap7's client |
 
 python-snap7's `read_szl` returns a header of its own (the size, 1 record) and leaves

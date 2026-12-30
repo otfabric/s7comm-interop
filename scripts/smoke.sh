@@ -26,14 +26,19 @@ log "${adapter}: $(image_of "${adapter}")"
 
 # The commands of contract 1.2: one JSON document each, usage errors exit 2.
 # Only a reference has the client role (versions.yaml); an image of our own does not.
+server_options=()
 if [[ -d "adapters/${adapter}" ]]; then
-  "${DOCKER}" run --rm --platform="${BUILD_PLATFORM}" "$(image_of "${adapter}")" print-capabilities \
+  # A client needs no capability; a server keeps port 102 where the kernel
+  # reserves the ports below 1024 (Docker's default reserves none).
+  client_options=(--rm --platform="${BUILD_PLATFORM}" --read-only --cap-drop ALL --security-opt no-new-privileges)
+  server_options=(--sysctl net.ipv4.ip_unprivileged_port_start=1024)
+  "${DOCKER}" run "${client_options[@]}" "$(image_of "${adapter}")" print-capabilities \
     | python3 scripts/check-document.py capabilities "${adapter}" >&2
   code=0
-  "${DOCKER}" run --rm --platform="${BUILD_PLATFORM}" "$(image_of "${adapter}")" client no-such-operation >/dev/null 2>&1 || code=$?
+  "${DOCKER}" run "${client_options[@]}" "$(image_of "${adapter}")" client no-such-operation >/dev/null 2>&1 || code=$?
   [[ "${code}" == "2" ]] || { log "FAIL: an unknown client operation exits ${code}, want 2"; exit 1; }
   code=0
-  "${DOCKER}" run --rm --platform="${BUILD_PLATFORM}" "$(image_of "${adapter}")" client state --host 127.0.0.1 >/dev/null 2>&1 || code=$?
+  "${DOCKER}" run "${client_options[@]}" "$(image_of "${adapter}")" client state --host 127.0.0.1 >/dev/null 2>&1 || code=$?
   [[ "${code}" == "6" ]] || { log "FAIL: a client without a server exits ${code}, want 6"; exit 1; }
   log "ok: print-capabilities and the client's exit codes"
 fi
@@ -47,7 +52,7 @@ if [[ "${code}" == "0" ]]; then
 fi
 log "ok: missing fixture refused (exit ${code})"
 
-cid=$(start_server "${adapter}" "${port}" basic-db)
+cid=$(start_server "${adapter}" "${port}" basic-db ${server_options[@]+"${server_options[@]}"})
 ok=0
 for _ in $(seq 1 "${READY_TIMEOUT}"); do
   if "${PROBE}" -addr "127.0.0.1:${port}" -db 1 -offset 0 -length 8 -expect-hex 0102030405060708 >/dev/null 2>&1; then

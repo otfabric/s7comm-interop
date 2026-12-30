@@ -41,6 +41,7 @@ This repository follows **otfabric/engineering policy 1.11**, profile **interope
 | an adapter (`adapters/<name>/`) | `make images smoke` |
 | behaviour across the two servers | `make interop documents` (Docker) |
 | the client role | `make interop-clients` (Docker) |
+| the python server adapter | `make interop-stock` (Docker) |
 | third-party components | `make notices` |
 | `own/go-s7comm/` | `make -f own/go-s7comm/Makefile image smoke interop` (Docker) |
 

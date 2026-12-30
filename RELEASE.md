@@ -33,16 +33,18 @@ The harness is named after the protocol family it tests, `s7comm-interop`, and n
 
 - **Client role** (contract 1.2). Both images run their implementation's own client: `client run-fixture` reports what it saw for every step of a compiled fixture, and `client identity`, `state`, `protection`, `blocks`, `block-list`, `block-info` and `szl` run one engineering operation. Also `version` and `print-capabilities`. A client reports and `interop-probe judge` judges. What a library cannot do is `client-unsupported`, never a pass.
 - `make interop-clients`: every client against every server, 22 fixtures and 11 engineering cases each, in CI on both architectures. python-snap7 has no job of several items with an outcome per item, so 4 fixtures are unsupported with its client.
+- **`SNAP_INTEROP_PYTHON_SERVER=stock`** (python image): python-snap7's own handlers answer Read Var and Write Var, not the adapter's. `make interop-stock` runs the fixtures against them, in CI on both architectures: 20 of 22 pass, and the two with a read-only area get `0x03` where the adapter copies Snap7's `0x0A`. [Who answers](docs/COMPATIBILITY.md#who-answers) says which results rest on an adapter.
 - Schemas `client-result-v1` and `capabilities-v1`. CI now installs the schema validator; before, the schema checks of the documents were skipped there.
 
 ### Changed
 
 - **Snap7** is the official repository, [davenardella/snap7](https://github.com/davenardella/snap7) at `30f37da` (1.4.3), instead of the SCADACS fork at `f6ff903` (1.4.0 lineage). It is built unmodified, with its own makefile on both architectures. All 22 fixtures pass on both. The server no longer crashes on multi-item reads in read-only mode ([#46](https://github.com/otfabric/s7comm-interop/issues/46)) and answers SZL requests, all of which the fork refused.
+- **Least privilege**: the images start without `NET_BIND_SERVICE`. The capability is permitted to the executables, no longer effective, and only a server raises it, for port 102. A client runs with `--cap-drop ALL`. Commands that add the capability work as before.
 - The python server declares a data length of 0 for a refused read, as a recorded S7-300 does. It declared 4, copied from Snap7.
 
 ### Known upstream defects
 
-In Snap7 at this pin, each with its evidence in [COMPATIBILITY.md](docs/COMPATIBILITY.md): the item after a REAL or CHAR item of a multi-item write is refused ([davenardella/snap7#4](https://github.com/davenardella/snap7/issues/4)); a refused read declares 4 bytes it does not send; the answer about a block that does not exist has no S7 header; the client takes the firmware version from the last record of SZL `0x0011`.
+In Snap7 at this pin, each with its evidence in [COMPATIBILITY.md](docs/COMPATIBILITY.md): the item after a REAL or CHAR item of a multi-item write is refused ([davenardella/snap7#4](https://github.com/davenardella/snap7/issues/4)); a refused read declares 4 bytes it does not send ([#48](https://github.com/davenardella/snap7/issues/48)); the S7 header of the answer about a block that does not exist is never set ([#49](https://github.com/davenardella/snap7/issues/49)); the client takes the firmware version from the last record of SZL `0x0011`.
 
 ### Breaking changes
 
