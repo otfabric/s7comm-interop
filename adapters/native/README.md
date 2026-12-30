@@ -1,6 +1,6 @@
-# s7comm-interop native server
+# s7comm-interop native adapter
 
-C++ adapter around pinned SCADACS/snap7 (`versions.yaml` → `native_snap7.revision`).
+C++ adapter, server and client, around pinned and unmodified davenardella/snap7 (`versions.yaml` → `native_snap7.revision`).
 
 Published image: `ghcr.io/otfabric/s7comm-interop-native`.
 
@@ -10,7 +10,7 @@ Scope, fixture catalog, and out-of-scope topics:
 
 ## Contract
 
-Same runtime environment variables as the Python image:
+The server has the same runtime environment variables as the Python image:
 
 ```text
 SNAP_INTEROP_FIXTURE
@@ -21,7 +21,9 @@ SNAP_INTEROP_STATE_PATH
 ```
 
 Read-only fixtures use Snap7 ResourceLess RW callbacks (see compatibility notes).
-Multi-arch builds use `adapters/native/snap7/aarch64_linux.mk` for `linux/arm64`.
+Snap7 is built with its own `build/linux/makefile` on every architecture.
+The client role (`src/client.cpp`) is in the
+[container contract](../../docs/CONTAINER_CONTRACT.md#commands).
 
 ## Build
 

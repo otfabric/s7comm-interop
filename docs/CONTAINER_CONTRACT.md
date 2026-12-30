@@ -1,6 +1,48 @@
 # Container contract
 
-Contract version **1.1** (`contract_version` in [versions.yaml](../versions.yaml)). It records what the server images do today: the independent references `ghcr.io/otfabric/s7comm-interop-native` (Snap7 C++ server) and `ghcr.io/otfabric/s7comm-interop-python` (python-snap7 server), and our own `ghcr.io/otfabric/s7comm-interop-otfabric` (go-s7comm server, see [Our own stack](#our-own-stack-otfabric)). Unlike the other `*-interop` harnesses these images are servers only: there is no `client <op>` or `print-capabilities` command, and clients are the systems under test or `tooling/interop-probe`.
+Contract version **1.2** (`contract_version` in [versions.yaml](../versions.yaml)). It records what the images do today: the independent references `ghcr.io/otfabric/s7comm-interop-native` (Snap7) and `ghcr.io/otfabric/s7comm-interop-python` (python-snap7), and our own `ghcr.io/otfabric/s7comm-interop-otfabric` (go-s7comm server, see [Our own stack](#our-own-stack-otfabric)). Without arguments an image is a server. Since 1.2 the two references are clients too: see [Commands](#commands).
+
+## Commands
+
+Added in 1.2, for the two references. The otfabric image has `version` only.
+
+| Command | What it does |
+|---|---|
+| (none) | Serves a fixture: the rest of this document, unchanged since 1.0 |
+| `version` | Prints what the image is: `name`, `adapterVersion`, `upstream`, `upstreamVersion`, `upstreamRevision` (Snap7), `independentEngine` |
+| `print-capabilities` | Prints its roles, its capability tokens per role and its client operations ([capabilities-v1](../schemas/capabilities-v1.schema.json)) |
+| `client <operation> --host HOST [options]` | Runs one operation of the implementation's own client and prints one document ([client-result-v1](../schemas/client-result-v1.schema.json)) |
+
+Run a client with the container options of a server, `--cap-add NET_BIND_SERVICE` included: the executables carry that file capability, and without it the kernel refuses to start them.
+
+### Client operations
+
+| Operation | Options | `result` |
+|---|---|---|
+| `run-fixture` | `--fixture FILE` (compiled) | What the client saw for each expectation of the fixture, in order. Rack and slot come from the fixture |
+| `identity` | | Order code, firmware version and names, from SZL `0x0011` and `0x001C` |
+| `state` | | `run`, `stop` or `unknown`, from SZL `0x0424` |
+| `protection` | | The five words of SZL `0x0232` index 4 |
+| `blocks` | | Block counts by type |
+| `block-list` | `--type OB\|DB\|SDB\|FC\|SFC\|FB\|SFB` | Block numbers, sorted |
+| `block-info` | `--type`, `--number` | Block information. The dates are Snap7's only |
+| `szl` | `--id`, `--index` (default 0), decimal or `0x` | Record length, record count and the records |
+
+Options of all: `--port` (102), `--rack` (0), `--slot` (2), `--pdu` (480), `--timeout-ms` (5000). The host may be a name; it is resolved to an IPv4 address. No operation writes, except the writes of a fixture; none starts, stops, loads or deletes anything, and none takes a password.
+
+### What a client document says
+
+A client reports, it does not judge: `run-fixture` never reads an expected value to decide an outcome (a read without a length takes its length from the expected bytes). `interop-probe judge` compares the document with the fixture. The outcomes:
+
+| Outcome | Meaning |
+|---|---|
+| `success`, `address-out-of-range`, `write-protected`, `unsupported`, `transport-failure`, `protocol-failure` | As interop-probe has them |
+| `refused` | The PLC refused an engineering operation, or Snap7 has no name for the code of a refused item. `nativeError` has the code |
+| `timeout` | No answer in time |
+| `client-unsupported` | The library has no way to do this. Never worked around, never a pass |
+| `client-failure` | The adapter failed |
+
+`nativeError` and `error` are the library's own and are not compared.
 
 ## Environment
 
@@ -28,13 +70,15 @@ One JSON object per line with `timestamp`, `level`, `implementation`, `event`, `
 
 ## Exit codes
 
+Of the server role:
+
 | Code | Native | Python | otfabric |
 |---|---|---|---|
 | 0 | clean stop | clean stop | clean stop |
 | 1 | fixture or startup failure | fixture or startup failure, and invalid configuration | fixture or startup failure |
 | 2 | missing fixture variable or invalid port | not used | missing fixture variable, invalid port, unknown command |
 
-The organisation exit codes in `otfabric/engineering` `standards/interoperability.md` do not apply to this server-only contract as it stands; converging is a contract change.
+The other commands of the references use the organisation's exit codes (`otfabric/engineering` `standards/interoperability.md`): 0 done, 1 the adapter failed, 2 usage, 3 the client cannot do it, 4 timeout, 5 refused by the PLC or a protocol error, 6 no connection. `run-fixture` exits 0 when it ran every step, whatever the steps saw. The server role converges at the next major version of the contract.
 
 ## Fixtures and capabilities
 

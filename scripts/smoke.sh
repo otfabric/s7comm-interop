@@ -24,6 +24,20 @@ require_tools
 trap cleanup EXIT
 log "${adapter}: $(image_of "${adapter}")"
 
+# The commands of contract 1.2: one JSON document each, usage errors exit 2.
+# Only a reference has the client role (versions.yaml); an image of our own does not.
+if [[ -d "adapters/${adapter}" ]]; then
+  "${DOCKER}" run --rm --platform="${BUILD_PLATFORM}" "$(image_of "${adapter}")" print-capabilities \
+    | python3 scripts/check-document.py capabilities "${adapter}" >&2
+  code=0
+  "${DOCKER}" run --rm --platform="${BUILD_PLATFORM}" "$(image_of "${adapter}")" client no-such-operation >/dev/null 2>&1 || code=$?
+  [[ "${code}" == "2" ]] || { log "FAIL: an unknown client operation exits ${code}, want 2"; exit 1; }
+  code=0
+  "${DOCKER}" run --rm --platform="${BUILD_PLATFORM}" "$(image_of "${adapter}")" client state --host 127.0.0.1 >/dev/null 2>&1 || code=$?
+  [[ "${code}" == "6" ]] || { log "FAIL: a client without a server exits ${code}, want 6"; exit 1; }
+  log "ok: print-capabilities and the client's exit codes"
+fi
+
 # A fixture that does not exist is refused, with a non-zero exit, before readiness.
 cid=$(start_server "${adapter}" "${port}" does-not-exist)
 code=$("${DOCKER}" wait "${cid}" 2>/dev/null || echo "?")
@@ -48,7 +62,7 @@ if [[ "${ok}" -ne 1 ]]; then
   exit 1
 fi
 log "ok: read DB1 0..7"
-"${DOCKER}" logs "${cid}" 2>&1 | grep -q '"event": *"server_ready"' || { log "FAIL: no server_ready event"; exit 1; }
+grep -q '"event": *"server_ready"' <<<"$("${DOCKER}" logs "${cid}" 2>&1)" || { log "FAIL: no server_ready event"; exit 1; }
 log "ok: server_ready logged"
 "${PROBE}" -addr "127.0.0.1:${port}" -db 1 -offset 8 -length 4 -write-hex deadbeef >&2
 log "ok: write DB1 8..11, read back"

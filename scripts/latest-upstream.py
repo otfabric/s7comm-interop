@@ -14,7 +14,7 @@ Prints key=value lines (the format of $GITHUB_OUTPUT):
 
 python-snap7 (adapters/python) is compared with the latest stable PyPI release;
 pre-releases and yanked releases are never "latest". Snap7 (adapters/native)
-is pinned by commit of the SCADACS fork, which has no release tags, and is
+is pinned by commit of the official repository, which has no tags, and is
 compared with the HEAD of its default branch. Nothing is modified.
 """
 
@@ -27,7 +27,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 AGENT = "s7comm-interop latest-upstream (https://github.com/otfabric/s7comm-interop)"
-SNAP7_REPO = "https://github.com/SCADACS/snap7.git"
+SNAP7_REPO = "https://github.com/davenardella/snap7.git"
 
 
 def fetch(url):
@@ -75,7 +75,7 @@ def snap7():
     pin = manifest("native_snap7", "revision")
     same_pin(pin, "adapters/native/Dockerfile", r"^ARG SNAP7_REVISION=(\S+)")
     head = subprocess.check_output(["git", "ls-remote", SNAP7_REPO, "HEAD"], text=True).split()[0]
-    return pin, head, head, "yes" if head != pin else "no", "HEAD of SCADACS/snap7"
+    return pin, head, head, "yes" if head != pin else "no", "HEAD of davenardella/snap7"
 
 
 RESOLVERS = {"python-snap7": python_snap7, "snap7": snap7}

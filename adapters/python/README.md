@@ -1,6 +1,6 @@
-# s7comm-interop Python server
+# s7comm-interop Python adapter
 
-Pure-Python S7 server adapter built on pinned `python-snap7==3.9.0`.
+Pure-Python S7 server and client adapter built on pinned `python-snap7==3.9.0`.
 
 Published image: `ghcr.io/otfabric/s7comm-interop-python`.
 
@@ -10,7 +10,7 @@ Scope, fixture catalog, and out-of-scope topics:
 
 ## Contract
 
-Same runtime environment variables as the native image:
+The server has the same runtime environment variables as the native image:
 
 ```text
 SNAP_INTEROP_FIXTURE
@@ -22,6 +22,9 @@ SNAP_INTEROP_STATE_PATH
 
 Upstream calls are isolated in `snap7_interop_server.adapter` /
 `snap7_interop_server.server.InteropServer` (OOR, bit mask, read-only reject).
+
+The client role (`snap7_interop_server.client`) is in the
+[container contract](../../docs/CONTAINER_CONTRACT.md#commands).
 
 The image must not load the native Snap7 shared library (enforced at image build
 and in `tests/test_no_native_lib.py`).

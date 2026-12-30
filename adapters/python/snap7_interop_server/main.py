@@ -8,6 +8,7 @@ import sys
 import threading
 
 from snap7_interop_server.adapter import Snap7ServerAdapter
+from snap7_interop_server.client import run_command
 from snap7_interop_server.fixture import load_compiled_fixture
 from snap7_interop_server.log import log_event
 from snap7_interop_server.state import RuntimeCounters, write_state_snapshot
@@ -21,6 +22,9 @@ def _env(name: str, default: str | None = None) -> str:
 
 
 def main() -> None:
+    # Without arguments the image is a server.
+    if len(sys.argv) > 1:
+        raise SystemExit(run_command(sys.argv[1:]))
     fixture_path = _env("SNAP_INTEROP_FIXTURE")
     listen_address = os.environ.get("SNAP_INTEROP_LISTEN_ADDRESS", "0.0.0.0")
     port_s = os.environ.get("SNAP_INTEROP_PORT", "102")

@@ -27,7 +27,22 @@ Tags are immutable. A fix is a new version.
 
 ### Summary
 
-The harness is named after the protocol family it tests, `s7comm-interop`, and no longer after one of its references. Snap7 stays what it was: the engine of the adapter `native`. The servers, the fixtures, the container contract and the pins are those of v0.9.2.
+The harness is named after the protocol family it tests, `s7comm-interop`, and no longer after one of its references. Snap7 stays what it was: the engine of the adapter `native`. The images are now clients as well as servers, and Snap7 comes from its official repository. The fixtures are those of v0.9.2.
+
+### Added
+
+- **Client role** (contract 1.2). Both images run their implementation's own client: `client run-fixture` reports what it saw for every step of a compiled fixture, and `client identity`, `state`, `protection`, `blocks`, `block-list`, `block-info` and `szl` run one engineering operation. Also `version` and `print-capabilities`. A client reports and `interop-probe judge` judges. What a library cannot do is `client-unsupported`, never a pass.
+- `make interop-clients`: every client against every server, 22 fixtures and 11 engineering cases each, in CI on both architectures. python-snap7 has no job of several items with an outcome per item, so 4 fixtures are unsupported with its client.
+- Schemas `client-result-v1` and `capabilities-v1`. CI now installs the schema validator; before, the schema checks of the documents were skipped there.
+
+### Changed
+
+- **Snap7** is the official repository, [davenardella/snap7](https://github.com/davenardella/snap7) at `30f37da` (1.4.3), instead of the SCADACS fork at `f6ff903` (1.4.0 lineage). It is built unmodified, with its own makefile on both architectures. All 22 fixtures pass on both. The server no longer crashes on multi-item reads in read-only mode ([#46](https://github.com/otfabric/s7comm-interop/issues/46)) and answers SZL requests, all of which the fork refused.
+- The python server declares a data length of 0 for a refused read, as a recorded S7-300 does. It declared 4, copied from Snap7.
+
+### Known upstream defects
+
+In Snap7 at this pin, each with its evidence in [COMPATIBILITY.md](docs/COMPATIBILITY.md): the item after a REAL or CHAR item of a multi-item write is refused ([davenardella/snap7#4](https://github.com/davenardella/snap7/issues/4)); a refused read declares 4 bytes it does not send; the answer about a block that does not exist has no S7 header; the client takes the firmware version from the last record of SZL `0x0011`.
 
 ### Breaking changes
 
@@ -38,7 +53,7 @@ The harness is named after the protocol family it tests, `s7comm-interop`, and n
 
 ### Unchanged
 
-- The container contract 1.1: the `SNAP_INTEROP_*` environment variables, the `/run/snap-interop` state directory, ports, log events and exit codes.
+- The server role of the container contract: the `SNAP_INTEROP_*` environment variables, the `/run/snap-interop` state directory, ports, log events and exit codes.
 - The adapter names `native`, `python` and `otfabric`, and the result IDs `fixture.<id>`, so results can be compared with those of earlier releases case by case.
 - The compiled fixtures, byte for byte, with their format string `snap-interop-compiled-fixture`. Vendored copies stay valid.
 - The Python package `snap7_interop_server`: it is the adapter for python-snap7.

@@ -3,6 +3,7 @@ package main
 
 import (
 	"encoding/hex"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
@@ -30,6 +31,8 @@ func run(args []string) int {
 		return cmdSmoke(args[1:])
 	case "run", "interop":
 		return cmdRun(args[1:])
+	case "judge":
+		return cmdJudge(args[1:], os.Stdout)
 	case "capabilities":
 		return cmdCapabilities(os.Stdout)
 	case "help", "-h", "--help":
@@ -47,6 +50,8 @@ func usage() {
 Usage:
   interop-probe smoke [flags]
   interop-probe run --fixture FILE --native ADDR --python ADDR [--out DIR]
+  interop-probe judge --fixture FILE --observed FILE --server NAME [--out FILE]
+                                 (what a client adapter saw, against the fixture)
   interop-probe capabilities     (the capability tokens every server is run with)
 
 Smoke flags:
@@ -180,6 +185,55 @@ func cmdCapabilities(w io.Writer) int {
 		if _, err := fmt.Fprintln(w, t); err != nil {
 			return 1
 		}
+	}
+	return 0
+}
+
+// cmdJudge compares the document of a client adapter with a fixture. The
+// judgement goes to --out or stdout as JSON; the exit code is 1 for a fail or
+// a document that cannot be judged. A fixture the client does not support is
+// no failure and no pass: the status says so.
+func cmdJudge(args []string, w io.Writer) int {
+	fs := flag.NewFlagSet("judge", flag.ContinueOnError)
+	fixture := fs.String("fixture", "", "compiled fixture path")
+	observed := fs.String("observed", "", "client-result document of run-fixture")
+	server := fs.String("server", "", "adapter name of the server")
+	out := fs.String("out", "", "judgement file (default stdout)")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if *fixture == "" || *observed == "" || *server == "" {
+		fmt.Fprintln(os.Stderr, "--fixture, --observed and --server are required")
+		return 2
+	}
+	fx, err := interop.LoadCompiledFixture(*fixture)
+	if err != nil {
+		return fail("fixture: %v", err)
+	}
+	raw, err := os.ReadFile(*observed)
+	if err != nil {
+		return fail("%v", err)
+	}
+	obs, err := interop.ParseObserved(raw)
+	if err != nil {
+		return fail("%v", err)
+	}
+	judged := interop.Judge(fx, obs, *server)
+	doc, err := json.MarshalIndent(judged, "", "  ")
+	if err != nil {
+		return fail("%v", err)
+	}
+	doc = append(doc, '\n')
+	if *out == "" {
+		_, err = w.Write(doc)
+	} else {
+		err = os.WriteFile(*out, doc, 0o600)
+	}
+	if err != nil {
+		return fail("%v", err)
+	}
+	if judged.Status == "fail" {
+		return fail("%s", judged.Reason)
 	}
 	return 0
 }

@@ -7,9 +7,9 @@ images and tooling. It must remain present before any published release.
 
 | Field | Value |
 | --- | --- |
-| Component | Snap7 (SCADACS fork) |
-| Source | https://github.com/SCADACS/snap7 |
-| Pin | `f6ff90317ca5d54250f4dcd29209689a74e26d82` (see `versions.yaml`) |
+| Component | Snap7 |
+| Source | https://github.com/davenardella/snap7 |
+| Pin | `30f37da3114024a71ba93f7fd855c680b97a406f` (see `versions.yaml`) |
 | License | LGPL-3.0-or-later |
 | Used by | `ghcr.io/otfabric/s7comm-interop-native` (dynamically linked `libsnap7.so`) |
 

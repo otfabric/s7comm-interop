@@ -4,6 +4,9 @@
 
 namespace snap7_interop {
 
+// AdapterVersion is the version of this adapter, not of Snap7.
+const char* AdapterVersion();
+
 void LogJSON(const std::string& level,
              const std::string& event,
              const std::string& fixture_id,

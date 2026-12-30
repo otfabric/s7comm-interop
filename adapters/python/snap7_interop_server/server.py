@@ -388,7 +388,8 @@ class InteropServer(Server):
             0x00,
         )
         parameters = struct.pack(">BB", S7Function.READ_AREA, 0x01)
-        data_section = struct.pack(">BBH", code & 0xFF, 0x00, 0x0004)
+        # No data and length 0, as a recorded S7-300 answers (Snap7 declares 4 bytes).
+        data_section = struct.pack(">BBH", code & 0xFF, 0x00, 0x0000)
         return header + parameters + data_section
 
     def _parse_data_section(self, data_section: bytes) -> dict[str, Any]:

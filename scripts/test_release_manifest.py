@@ -32,7 +32,7 @@ class Manifest(unittest.TestCase):
                                          "python": "ghcr.io/otfabric/s7comm-interop-python@" + DIGESTS[1][1]})
         self.assertEqual(doc["upstream"]["native"]["revision"][:12], doc["upstream"]["native"]["version"])
         self.assertEqual(doc["upstream"]["python"]["license"], "MIT")
-        self.assertEqual(doc["upstream"]["python"]["roles"], ["server"])
+        self.assertEqual(doc["upstream"]["python"]["roles"], ["server", "client"])
         for key in ("contract", "fixtureSchema"):
             self.assertTrue(doc[key])
 

@@ -1,3 +1,4 @@
+#include "client.hpp"
 #include "fixture.hpp"
 #include "log.hpp"
 #include "state.hpp"
@@ -180,8 +181,11 @@ int S7API RWAreaCallBack(void* usrPtr, int /*Sender*/, int Operation, PS7Tag PTa
 }  // namespace
 
 int main(int argc, char** argv) {
-  (void)argc;
-  (void)argv;
+  // Without arguments the image is a server; the other commands are in
+  // client.cpp.
+  if (argc > 1) {
+    return snap7_interop::RunCommand(argc, argv);
+  }
 
   const std::string fixture_path = EnvOr("SNAP_INTEROP_FIXTURE", "");
   const std::string listen_addr = EnvOr("SNAP_INTEROP_LISTEN_ADDRESS", "0.0.0.0");

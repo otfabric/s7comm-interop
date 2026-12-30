@@ -6,10 +6,8 @@ ARG DEBIAN_DIGEST=sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4
 
 FROM debian:bookworm-slim@${DEBIAN_DIGEST} AS snap7-build
 
-ARG SNAP7_REPO=https://github.com/SCADACS/snap7.git
-ARG SNAP7_REVISION=f6ff90317ca5d54250f4dcd29209689a74e26d82
-ARG TARGETARCH
-
+ARG SNAP7_REPO=https://github.com/davenardella/snap7.git
+ARG SNAP7_REVISION=30f37da3114024a71ba93f7fd855c680b97a406f
 RUN apt-get update && apt-get install -y --no-install-recommends \
       ca-certificates \
       git \
@@ -23,20 +21,14 @@ RUN git clone "${SNAP7_REPO}" snap7 \
     && git checkout --detach "${SNAP7_REVISION}" \
     && test "$(git rev-parse HEAD)" = "${SNAP7_REVISION}"
 
-# In-tree aarch64 makefile (upstream ships armv6/v7 only).
-COPY adapters/native/snap7/aarch64_linux.mk /src/snap7/build/unix/aarch64_linux.mk
-
-WORKDIR /src/snap7/build/unix
-RUN set -eux; \
-    case "${TARGETARCH}" in \
-      amd64) make -f x86_64_linux.mk all ;; \
-      arm64) make -f aarch64_linux.mk all ;; \
-      *) echo "unsupported TARGETARCH=${TARGETARCH}" >&2; exit 1 ;; \
-    esac
+# Upstream's own makefile, for every architecture. Nothing of Snap7 is patched
+# (AGENTS.md rule 6).
+WORKDIR /src/snap7/build/linux
+RUN make all \
+    && test -z "$(git -C /src/snap7 status --porcelain --untracked-files=no)" \
+    && git -C /src/snap7 rev-parse HEAD > /src/snap7/REVISION
 
 FROM debian:bookworm-slim@${DEBIAN_DIGEST} AS adapter-build
-
-ARG TARGETARCH
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
       ca-certificates \
@@ -51,22 +43,15 @@ COPY --from=snap7-build /src/snap7 /src/snap7
 COPY adapters/native /src/adapter
 
 WORKDIR /src/adapter/build
-RUN set -eux; \
-    case "${TARGETARCH}" in \
-      amd64) snap7_lib=/src/snap7/build/bin/x86_64-linux ;; \
-      arm64) snap7_lib=/src/snap7/build/bin/aarch64-linux ;; \
-      *) echo "unsupported TARGETARCH=${TARGETARCH}" >&2; exit 1 ;; \
-    esac; \
-    cmake .. \
+RUN cmake .. \
+      -DSNAP7_REVISION="$(cat /src/snap7/REVISION)" \
       -DCMAKE_BUILD_TYPE=Release \
       -DSNAP7_ROOT=/src/snap7 \
-      -DSNAP7_LIB_DIR="${snap7_lib}" \
+      -DSNAP7_LIB_DIR=/src/snap7/build/bin/linux \
     && cmake --build . --config Release \
     && cmake --install . --prefix /opt/s7comm-interop
 
 FROM debian:bookworm-slim@${DEBIAN_DIGEST} AS runtime
-
-ARG TARGETARCH
 
 # Take the Debian security updates the pinned base image does not carry yet.
 RUN apt-get update && apt-get upgrade -y --no-install-recommends \
@@ -79,19 +64,11 @@ RUN apt-get update && apt-get upgrade -y --no-install-recommends \
     && useradd --system --uid 10001 --create-home --home-dir /home/snap \
          --shell /usr/sbin/nologin snap
 
-COPY --from=snap7-build /src/snap7/build/bin/ /opt/snap7-bin/
+COPY --from=snap7-build /src/snap7/build/bin/linux/libsnap7.so /usr/local/lib/libsnap7.so
 COPY --from=snap7-build /src/snap7/lgpl-3.0.txt /usr/share/doc/snap7/lgpl-3.0.txt
 COPY --from=adapter-build /opt/s7comm-interop/bin/s7comm-interop-native /usr/local/bin/s7comm-interop-native
 
-RUN set -eux; \
-    case "${TARGETARCH}" in \
-      amd64) src=/opt/snap7-bin/x86_64-linux/libsnap7.so ;; \
-      arm64) src=/opt/snap7-bin/aarch64-linux/libsnap7.so ;; \
-      *) echo "unsupported TARGETARCH=${TARGETARCH}" >&2; exit 1 ;; \
-    esac; \
-    cp "${src}" /usr/local/lib/libsnap7.so \
-    && rm -rf /opt/snap7-bin \
-    && echo "/usr/local/lib" > /etc/ld.so.conf.d/snap7.conf \
+RUN echo "/usr/local/lib" > /etc/ld.so.conf.d/snap7.conf \
     && ldconfig \
     && setcap 'cap_net_bind_service=+ep' /usr/local/bin/s7comm-interop-native \
     && mkdir -p /run/snap-interop /fixtures \

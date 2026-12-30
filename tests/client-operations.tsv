@@ -1,0 +1,20 @@
+# Engineering operations of the client role, for scripts/interop-clients.sh: each
+# runs with every client against every server, which serves the fixture
+# out-of-range (DB1, 16 bytes). The clients are judged against each other: they
+# must see the same in the same server's answers.
+#
+# Columns, separated by tabs:
+#   1  id
+#   2  operation and options of `client`, without --host
+#   3  what it asks for
+identity	identity	SZL 0x0011 and 0x001C, decoded
+state	state	SZL 0x0424, decoded
+protection	protection	SZL 0x0232 index 4, decoded
+blocks	blocks	Block counts by type
+block-list-db	block-list --type DB	Block numbers of one type
+block-list-fb	block-list --type FB	The same for a type without blocks
+block-info-db	block-info --type DB --number 1	Block information
+block-info-missing	block-info --type DB --number 777	The same for a block that does not exist
+szl-0011	szl --id 0x0011	Module identification, raw
+szl-0232-0004	szl --id 0x0232 --index 4	Protection, raw
+szl-missing	szl --id 0x9999	An SZL that does not exist

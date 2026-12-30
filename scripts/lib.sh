@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT
-# Shared helpers for scripts/smoke.sh and scripts/interop.sh. Source, do not execute.
+# Shared helpers for scripts/smoke.sh, interop.sh and interop-clients.sh. Source, do not execute.
 #
 # Each server runs as a container under the container contract
 # (docs/CONTAINER_CONTRACT.md) with its port published on the loopback
@@ -40,12 +40,15 @@ require_tools() {
 
 # start_server <adapter> <host port> <fixture id> [docker run args...]: runs the
 # image as the contract asks (read-only rootfs, no capability but
-# NET_BIND_SERVICE) and prints the container ID.
+# NET_BIND_SERVICE) and prints the container ID. An empty host port publishes
+# none, for a client in the network namespace of the server.
 start_server() {
   local adapter="$1" port="$2" fixture="$3"
   shift 3
+  local publish=()
+  [[ -z "${port}" ]] || publish=(-p "127.0.0.1:${port}:102")
   "${DOCKER}" run -d --platform="${BUILD_PLATFORM}" \
-    -p "127.0.0.1:${port}:102" \
+    ${publish[@]+"${publish[@]}"} \
     -v "${ROOT}/fixtures/compiled:/fixtures:ro" \
     --read-only --tmpfs /tmp \
     --tmpfs /run/snap-interop:uid=10001,gid=10001,mode=0755 \

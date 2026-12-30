@@ -7,7 +7,7 @@
 namespace snap7_interop {
 namespace {
 
-constexpr const char* kAdapterVersion = "0.1.0";
+constexpr const char* kAdapterVersion = "0.2.0";
 
 std::string UTCTimestamp() {
   using clock = std::chrono::system_clock;
@@ -26,6 +26,8 @@ std::string UTCTimestamp() {
 }
 
 }  // namespace
+
+const char* AdapterVersion() { return kAdapterVersion; }
 
 void LogJSON(const std::string& level,
              const std::string& event,
