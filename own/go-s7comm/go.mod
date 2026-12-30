@@ -2,7 +2,7 @@ module github.com/otfabric/s7comm-interop/own/go-s7comm
 
 go 1.26
 
-require github.com/otfabric/go-s7comm v0.27.0
+require github.com/otfabric/go-s7comm v0.28.0
 
 require (
 	github.com/otfabric/go-cotp v1.4.4 // indirect
