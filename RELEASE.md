@@ -22,7 +22,7 @@ Tags are immutable. A fix is a new version.
 
 ## v0.10.0
 
-**Status:** draft
+**Date:** 2026-12-30
 **Previous release:** v0.9.2
 
 ### Summary
