@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 #
-# snap7-interop-otfabric: OT Fabric's own S7 server (go-s7comm/server) behind
-# the snap7-interop container contract. Not an independent implementation:
+# s7comm-interop-otfabric: OT Fabric's own S7 server (go-s7comm/server) behind
+# the s7comm-interop container contract. Not an independent implementation:
 # see README.md.
 #
 # Build from the repository root:
@@ -52,10 +52,10 @@ RUN set -eu; \
         -X main.adapterVersion=${ADAPTER_VERSION} \
         -X main.upstreamVersion=${UPSTREAM_VERSION} \
         -X main.upstreamRevision=${UPSTREAM_SHA}" \
-        -o /out/snap7-interop-otfabric .; \
+        -o /out/s7comm-interop-otfabric .; \
     mkdir -p /out/licenses/go; \
     cp "$(go env GOROOT)/LICENSE" /out/licenses/go/LICENSE; \
-    go version -m /out/snap7-interop-otfabric | awk '$1 == "dep" { print $2, $3 }' > /out/licenses/BUNDLED-MODULES.txt; \
+    go version -m /out/s7comm-interop-otfabric | awk '$1 == "dep" { print $2, $3 }' > /out/licenses/BUNDLED-MODULES.txt; \
     test -s /out/licenses/BUNDLED-MODULES.txt; \
     while read -r module modversion; do \
         dir="$(go list -m -f '{{.Dir}}' "${module}")"; \
@@ -79,14 +79,14 @@ RUN apt-get update && apt-get upgrade -y --no-install-recommends \
     && mkdir -p /run/snap-interop \
     && chown snap /run/snap-interop
 
-COPY --from=build /out/snap7-interop-otfabric /usr/local/bin/snap7-interop-otfabric
+COPY --from=build /out/s7comm-interop-otfabric /usr/local/bin/s7comm-interop-otfabric
 COPY --from=build /out/licenses /licenses
-COPY LICENSE /licenses/snap7-interop/LICENSE
+COPY LICENSE /licenses/s7comm-interop/LICENSE
 COPY fixtures/compiled /fixtures
 
-LABEL org.opencontainers.image.title="snap7-interop-otfabric" \
-      org.opencontainers.image.description="OT Fabric go-s7comm server behind the snap7-interop container contract, for testing. Not an independent implementation." \
-      org.opencontainers.image.source="https://github.com/otfabric/snap7-interop" \
+LABEL org.opencontainers.image.title="s7comm-interop-otfabric" \
+      org.opencontainers.image.description="OT Fabric go-s7comm server behind the s7comm-interop container contract, for testing. Not an independent implementation." \
+      org.opencontainers.image.source="https://github.com/otfabric/s7comm-interop" \
       org.opencontainers.image.licenses="MIT" \
       org.opencontainers.image.version="${UPSTREAM_VERSION}"
 
@@ -102,4 +102,4 @@ EXPOSE 102
 HEALTHCHECK --interval=2s --timeout=2s --start-period=5s --retries=15 \
   CMD bash -c 'exec 3<>/dev/tcp/127.0.0.1/$SNAP_INTEROP_PORT'
 
-ENTRYPOINT ["/usr/local/bin/snap7-interop-otfabric"]
+ENTRYPOINT ["/usr/local/bin/s7comm-interop-otfabric"]

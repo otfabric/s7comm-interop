@@ -1,6 +1,6 @@
 # Third-party notices
 
-This file lists third-party software incorporated into `snap7-interop` server
+This file lists third-party software incorporated into `s7comm-interop` server
 images and tooling. It must remain present before any published release.
 
 ## Snap7 (native server image)
@@ -11,7 +11,7 @@ images and tooling. It must remain present before any published release.
 | Source | https://github.com/SCADACS/snap7 |
 | Pin | `f6ff90317ca5d54250f4dcd29209689a74e26d82` (see `versions.yaml`) |
 | License | LGPL-3.0-or-later |
-| Used by | `ghcr.io/otfabric/snap7-interop-native` (dynamically linked `libsnap7.so`) |
+| Used by | `ghcr.io/otfabric/s7comm-interop-native` (dynamically linked `libsnap7.so`) |
 
 The LGPL-3.0 text, and the GPL-3.0 text it supplements, are in
 [licenses/](licenses/). The LGPL-3.0 text is copied into the native runtime image at
@@ -30,7 +30,7 @@ Foundation, either version 3 of the License, or (at your option) any later versi
 | Source | https://github.com/otfabric/go-s7comm (and its dependencies) |
 | Pin | none: the latest go-s7comm release when the image is built; the image reports it (`version`) |
 | License | MIT (OT Fabric modules), BSD-3-Clause (Go) |
-| Used by | `ghcr.io/otfabric/snap7-interop-otfabric` (statically linked) |
+| Used by | `ghcr.io/otfabric/s7comm-interop-otfabric` (statically linked) |
 
 The image carries every bundled module's licence under `/licenses`, with
 `/licenses/BUNDLED-MODULES.txt` listing the module versions.
@@ -43,7 +43,7 @@ The image carries every bundled module's licence under `/licenses`, with
 | Source | https://github.com/gijzelaerr/python-snap7 |
 | Pin | `3.9.0` (see `versions.yaml`) |
 | License | MIT |
-| Used by | `ghcr.io/otfabric/snap7-interop-python` (pure-Python; no native `libsnap7`) |
+| Used by | `ghcr.io/otfabric/s7comm-interop-python` (pure-Python; no native `libsnap7`) |
 
 Copyright (c) 2013 Gijs Molenaar, Stephan Preeker
 

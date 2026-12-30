@@ -1,5 +1,20 @@
 # Capabilities
 
+## Suites
+
+S7comm is a family of two protocols, and each has a suite of its own. A result of
+one says nothing about the other.
+
+| Suite | Protocol | State |
+| --- | --- | --- |
+| classic | S7comm (protocol ID `0x32`): absolute addresses | every fixture and capability in this repository |
+| S7commPlus | S7comm-plus (protocol ID `0x72`): access by name | planned: no adapter, fixture or capability token yet |
+
+An adapter that does not speak the protocol of a suite is `skip-unsupported` there:
+not a failure, and not a pass.
+
+## Classic S7comm
+
 A fixture's `requires` lists capability tokens (`fixtures/schema/fixture.schema.json`).
 interop-probe runs every server with the same set, printed by `make capabilities`
 (`internal/interop/capabilities.go`); a fixture that requires a token outside it is

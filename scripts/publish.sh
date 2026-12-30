@@ -16,8 +16,8 @@ cd "${root}"
 
 DOCKER="${DOCKER:-docker}"
 GHCR_OWNER="${GHCR_OWNER:-otfabric}"
-NATIVE_REPO="${GHCR_NATIVE:-ghcr.io/${GHCR_OWNER}/snap7-interop-native}"
-PYTHON_REPO="${GHCR_PYTHON:-ghcr.io/${GHCR_OWNER}/snap7-interop-python}"
+NATIVE_REPO="${GHCR_NATIVE:-ghcr.io/${GHCR_OWNER}/s7comm-interop-native}"
+PYTHON_REPO="${GHCR_PYTHON:-ghcr.io/${GHCR_OWNER}/s7comm-interop-python}"
 PUBLISH_PLATFORMS="${PUBLISH_PLATFORMS:-linux/amd64,linux/arm64}"
 
 if [[ -z "${IMAGE_TAG:-}" ]]; then
@@ -43,7 +43,7 @@ V_TAG="v${VERSION_TAG}"
 
 GIT_SHA="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
 
-echo "Publishing snap7-interop images to GHCR"
+echo "Publishing s7comm-interop images to GHCR"
 echo "  native:  ${NATIVE_REPO}:{${V_TAG},${VERSION_TAG}}"
 echo "  python:  ${PYTHON_REPO}:{${V_TAG},${VERSION_TAG}}"
 echo "  platforms: ${PUBLISH_PLATFORMS}"
@@ -55,13 +55,13 @@ if ! "${DOCKER}" buildx version >/dev/null 2>&1; then
 fi
 
 # Ensure a builder that can push multi-platform manifests.
-if ! "${DOCKER}" buildx inspect snap7-interop-publisher >/dev/null 2>&1; then
-  "${DOCKER}" buildx create --name snap7-interop-publisher --use >/dev/null
+if ! "${DOCKER}" buildx inspect s7comm-interop-publisher >/dev/null 2>&1; then
+  "${DOCKER}" buildx create --name s7comm-interop-publisher --use >/dev/null
 else
-  "${DOCKER}" buildx use snap7-interop-publisher >/dev/null
+  "${DOCKER}" buildx use s7comm-interop-publisher >/dev/null
 fi
 
-SOURCE_URL="${IMAGE_SOURCE_URL:-https://github.com/${GHCR_OWNER}/snap7-interop}"
+SOURCE_URL="${IMAGE_SOURCE_URL:-https://github.com/${GHCR_OWNER}/s7comm-interop}"
 common_labels=(
   --label "org.opencontainers.image.source=${SOURCE_URL}"
   --label "org.opencontainers.image.revision=$(git rev-parse HEAD 2>/dev/null || true)"

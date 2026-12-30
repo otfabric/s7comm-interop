@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/otfabric/snap7-interop/internal/s7client"
-	"github.com/otfabric/snap7-interop/internal/s7fake"
+	"github.com/otfabric/s7comm-interop/internal/s7client"
+	"github.com/otfabric/s7comm-interop/internal/s7fake"
 )
 
 var (

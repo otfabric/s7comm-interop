@@ -1,7 +1,7 @@
-# Pure-Python snap7-interop server. Must not load native Snap7.
+# Pure-Python s7comm-interop server. Must not load native Snap7.
 # Build from repository root:
 #   docker buildx build --platform=linux/amd64,linux/arm64 \
-#     -f adapters/python/Dockerfile -t snap7-interop-python:local .
+#     -f adapters/python/Dockerfile -t s7comm-interop-python:local .
 
 ARG PYTHON_DIGEST=sha256:632b142d1919e68b62ff253ce73cec78dc0ea7ae7809f096f50e36311ac3d0b2
 
@@ -44,7 +44,7 @@ RUN apt-get update && apt-get upgrade -y --no-install-recommends \
 
 WORKDIR /app
 COPY --from=build /usr/local/lib/python3.12/site-packages /usr/local/lib/python3.12/site-packages
-COPY --from=build /usr/local/bin/snap7-interop-python /usr/local/bin/snap7-interop-python
+COPY --from=build /usr/local/bin/s7comm-interop-python /usr/local/bin/s7comm-interop-python
 COPY adapters/python/snap7_interop_server /app/snap7_interop_server
 
 # The server never installs packages at runtime. Drop pip (the base image's and
@@ -70,4 +70,4 @@ EXPOSE 102
 HEALTHCHECK --interval=2s --timeout=2s --start-period=5s --retries=15 \
   CMD bash -c 'exec 3<>/dev/tcp/127.0.0.1/$SNAP_INTEROP_PORT'
 
-ENTRYPOINT ["snap7-interop-python"]
+ENTRYPOINT ["s7comm-interop-python"]

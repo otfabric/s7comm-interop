@@ -1,4 +1,4 @@
-"""Load compiled snap7-interop fixtures."""
+"""Load compiled s7comm-interop fixtures."""
 
 from __future__ import annotations
 

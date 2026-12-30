@@ -28,8 +28,8 @@ class Manifest(unittest.TestCase):
         doc = rm.manifest(VERSION, COMMIT, DIGESTS, TEXT)
         self.assertEqual((doc["version"], doc["commit"]), (VERSION, COMMIT))
         self.assertEqual(doc["platforms"], ["linux/amd64", "linux/arm64"])
-        self.assertEqual(doc["images"], {"native": "ghcr.io/otfabric/snap7-interop-native@" + DIGESTS[0][1],
-                                         "python": "ghcr.io/otfabric/snap7-interop-python@" + DIGESTS[1][1]})
+        self.assertEqual(doc["images"], {"native": "ghcr.io/otfabric/s7comm-interop-native@" + DIGESTS[0][1],
+                                         "python": "ghcr.io/otfabric/s7comm-interop-python@" + DIGESTS[1][1]})
         self.assertEqual(doc["upstream"]["native"]["revision"][:12], doc["upstream"]["native"]["version"])
         self.assertEqual(doc["upstream"]["python"]["license"], "MIT")
         self.assertEqual(doc["upstream"]["python"]["roles"], ["server"])

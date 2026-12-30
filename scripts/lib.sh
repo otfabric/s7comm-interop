@@ -24,9 +24,9 @@ image_of() {
   if [[ -n "${!override:-}" ]]; then
     echo "${!override}"
   elif [[ "${VERSION}" == "local" ]]; then
-    echo "snap7-interop-$1:local"
+    echo "s7comm-interop-$1:local"
   else
-    echo "${REGISTRY}/snap7-interop-$1:${VERSION}"
+    echo "${REGISTRY}/s7comm-interop-$1:${VERSION}"
   fi
 }
 
@@ -50,7 +50,7 @@ start_server() {
     --read-only --tmpfs /tmp \
     --tmpfs /run/snap-interop:uid=10001,gid=10001,mode=0755 \
     --cap-drop ALL --cap-add NET_BIND_SERVICE \
-    --label "snap7-interop.run=$$" \
+    --label "s7comm-interop.run=$$" \
     -e "SNAP_INTEROP_FIXTURE=/fixtures/${fixture}.compiled.json" \
     "$@" "$(image_of "${adapter}")"
 }
@@ -58,7 +58,7 @@ start_server() {
 stop_server() { "${DOCKER}" rm -f "$1" >/dev/null 2>&1 || true; }
 
 cleanup() {
-  "${DOCKER}" ps -aq --filter "label=snap7-interop.run=$$" | xargs -r "${DOCKER}" rm -f >/dev/null 2>&1 || true
+  "${DOCKER}" ps -aq --filter "label=s7comm-interop.run=$$" | xargs -r "${DOCKER}" rm -f >/dev/null 2>&1 || true
 }
 
 # cases: the fixture IDs of tests/cases.tsv, or FIXTURE when set.

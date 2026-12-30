@@ -26,7 +26,7 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-AGENT = "snap7-interop latest-upstream (https://github.com/otfabric/snap7-interop)"
+AGENT = "s7comm-interop latest-upstream (https://github.com/otfabric/s7comm-interop)"
 SNAP7_REPO = "https://github.com/SCADACS/snap7.git"
 
 

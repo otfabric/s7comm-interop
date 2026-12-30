@@ -15,8 +15,8 @@ INVALID    := $(wildcard fixtures/invalid/*.json)
 
 PROBE      := $(BIN_DIR)/interop-probe
 DOCKER    ?= docker
-NATIVE_IMAGE ?= snap7-interop-native:local
-PYTHON_IMAGE ?= snap7-interop-python:local
+NATIVE_IMAGE ?= s7comm-interop-native:local
+PYTHON_IMAGE ?= s7comm-interop-python:local
 PROBE_ADDR ?= 127.0.0.1:1102
 PYTHON_DIR := adapters/python
 
@@ -184,7 +184,7 @@ python: ## Build pure-Python server image (BUILD_PLATFORM optional override)
 		-f adapters/python/Dockerfile \
 		-t $(PYTHON_IMAGE) .
 
-images: $(ADAPTERS) ## Build every adapter image for BUILD_PLATFORM as snap7-interop-<adapter>:local
+images: $(ADAPTERS) ## Build every adapter image for BUILD_PLATFORM as s7comm-interop-<adapter>:local
 	@echo "images: $(ADAPTERS) built"
 
 # IMAGE_TAG defaults to versions.yaml interop_version (e.g. 0.1.0 → tags v0.1.0 and 0.1.0).
@@ -220,8 +220,8 @@ candidate-native: probe-bin ## Build + smoke the native image at a Snap7 commit 
 	@$(DOCKER) build --platform=$(BUILD_PLATFORM) \
 		-f adapters/native/Dockerfile \
 		--build-arg SNAP7_REVISION=$(CANDIDATE_SHA) \
-		-t snap7-interop-native:candidate .
-	@ADAPTER_IMAGE_native=snap7-interop-native:candidate scripts/smoke.sh native
+		-t s7comm-interop-native:candidate .
+	@ADAPTER_IMAGE_native=s7comm-interop-native:candidate scripts/smoke.sh native
 
 candidate-python: probe-bin ## Build + smoke the Python image at a python-snap7 release (CANDIDATE_VERSION=...)
 	@test -n "$(CANDIDATE_VERSION)" || { echo "CANDIDATE_VERSION=<version> is required" >&2; exit 1; }
@@ -230,10 +230,10 @@ candidate-python: probe-bin ## Build + smoke the Python image at a python-snap7 
 	rc=0; \
 	$(DOCKER) build --platform=$(BUILD_PLATFORM) \
 		-f adapters/python/Dockerfile \
-		-t snap7-interop-python:candidate . || rc=$$?; \
+		-t s7comm-interop-python:candidate . || rc=$$?; \
 	cp $(BIN_DIR)/requirements.pinned adapters/python/requirements.txt; \
 	exit $$rc
-	@ADAPTER_IMAGE_python=snap7-interop-python:candidate HOST_PORT=2102 scripts/smoke.sh python
+	@ADAPTER_IMAGE_python=s7comm-interop-python:candidate HOST_PORT=2102 scripts/smoke.sh python
 
 interop: images probe-bin ## Cross-stack self-test: every case of tests/cases.tsv on the two ADAPTERS (FIXTURE=id optional)
 	@scripts/interop.sh $(ADAPTERS)
@@ -260,37 +260,37 @@ scan: ## Trivy scan local images (SCAN_SEVERITY=CRITICAL,HIGH)
 # --- multi-arch builds and publishing (the Release workflow builds natively per architecture) ---
 
 buildx-setup: ## Prepare multi-arch builds: a docker-container builder
-	@$(DOCKER) buildx inspect snap7-interop-publisher >/dev/null 2>&1 || $(DOCKER) buildx create --name snap7-interop-publisher >/dev/null
-	@$(DOCKER) buildx use snap7-interop-publisher
+	@$(DOCKER) buildx inspect s7comm-interop-publisher >/dev/null 2>&1 || $(DOCKER) buildx create --name s7comm-interop-publisher >/dev/null
+	@$(DOCKER) buildx use s7comm-interop-publisher
 
 buildx: buildx-setup ## Build every published image for PLATFORMS, without pushing (local check)
 	@for a in $(PUBLISHED_ADAPTERS); do \
-		$(RETRY) $(DOCKER) buildx build --platform $(PLATFORMS) -f adapters/$$a/Dockerfile -t snap7-interop-$$a:buildx . || exit 1; \
+		$(RETRY) $(DOCKER) buildx build --platform $(PLATFORMS) -f adapters/$$a/Dockerfile -t s7comm-interop-$$a:buildx . || exit 1; \
 	done
 
 publish-arch: ## Push the local images of this machine as <image>:$(VERSION)-$(ARCH) (VERSION=vX.Y.Z; build and test them first)
 	@case "$(VERSION)" in v*.*.*) ;; *) echo "VERSION=vX.Y.Z is required" >&2; exit 1;; esac
 	@for a in $(PUBLISHED_ADAPTERS); do \
-		$(DOCKER) tag snap7-interop-$$a:local $(REGISTRY)/snap7-interop-$$a:$(VERSION)-$(ARCH) && \
-		$(RETRY) $(DOCKER) push --quiet $(REGISTRY)/snap7-interop-$$a:$(VERSION)-$(ARCH) || exit 1; \
+		$(DOCKER) tag s7comm-interop-$$a:local $(REGISTRY)/s7comm-interop-$$a:$(VERSION)-$(ARCH) && \
+		$(RETRY) $(DOCKER) push --quiet $(REGISTRY)/s7comm-interop-$$a:$(VERSION)-$(ARCH) || exit 1; \
 	done
 
 publish-manifest: ## Join the per-architecture images of VERSION into <image>:vX.Y.Z and :X.Y.Z
 	@case "$(VERSION)" in v*.*.*) ;; *) echo "VERSION=vX.Y.Z is required" >&2; exit 1;; esac
 	@for a in $(PUBLISHED_ADAPTERS); do \
-		i=$(REGISTRY)/snap7-interop-$$a; \
+		i=$(REGISTRY)/s7comm-interop-$$a; \
 		$(RETRY) $(DOCKER) buildx imagetools create --tag $$i:$(VERSION) --tag $$i:$(patsubst v%,%,$(VERSION)) $$i:$(VERSION)-amd64 $$i:$(VERSION)-arm64 || exit 1; \
 	done
 
 digests: ## Print "<adapter> <digest>" of the published multi-arch images of VERSION
 	@case "$(VERSION)" in v*.*.*) ;; *) echo "VERSION=vX.Y.Z is required" >&2; exit 1;; esac
 	@for a in $(PUBLISHED_ADAPTERS); do \
-		echo "$$a $$($(DOCKER) buildx imagetools inspect $(REGISTRY)/snap7-interop-$$a:$(VERSION) --format '{{.Manifest.Digest}}')"; \
+		echo "$$a $$($(DOCKER) buildx imagetools inspect $(REGISTRY)/s7comm-interop-$$a:$(VERSION) --format '{{.Manifest.Digest}}')"; \
 	done
 
 clean: ## Remove test containers, the local images, reports/ results and bin/
-	@$(DOCKER) ps -aq --filter "label=snap7-interop.run" | xargs -r $(DOCKER) rm -f >/dev/null 2>&1 || true
+	@$(DOCKER) ps -aq --filter "label=s7comm-interop.run" | xargs -r $(DOCKER) rm -f >/dev/null 2>&1 || true
 	@$(DOCKER) compose down --remove-orphans 2>/dev/null || true
-	@for a in $(ADAPTERS); do $(DOCKER) rmi snap7-interop-$$a:local 2>/dev/null || true; done
+	@for a in $(ADAPTERS); do $(DOCKER) rmi s7comm-interop-$$a:local 2>/dev/null || true; done
 	@find reports -mindepth 1 -not -name .gitkeep -delete 2>/dev/null || true
 	@find bin -mindepth 1 -delete 2>/dev/null || true

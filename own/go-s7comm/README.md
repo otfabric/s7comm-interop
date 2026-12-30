@@ -1,14 +1,14 @@
-# snap7-interop-otfabric
+# s7comm-interop-otfabric
 
-`ghcr.io/otfabric/snap7-interop-otfabric` runs OT Fabric's own S7 server, the
+`ghcr.io/otfabric/s7comm-interop-otfabric` runs OT Fabric's own S7 server, the
 `server` package of [go-s7comm](https://github.com/otfabric/go-s7comm), behind the
-snap7-interop [container contract](../../docs/CONTAINER_CONTRACT.md), with the adapter
+s7comm-interop [container contract](../../docs/CONTAINER_CONTRACT.md), with the adapter
 name `otfabric`. Anyone testing an S7 client can run it with the same compiled
 fixtures, environment and ports as the reference images.
 
 **It is not an independent implementation.** A result against it is at most
 *tested*, never evidence for go-s7comm. The images it is compared against,
-`snap7-interop-native` (Snap7) and `snap7-interop-python` (python-snap7), are.
+`s7comm-interop-native` (Snap7) and `s7comm-interop-python` (python-snap7), are.
 It reports `independentEngine: false` (`version`, the state snapshot and the
 `server_ready` event). It is for testing only; do not expose it to untrusted
 networks. Flaws in go-s7comm releases are listed in that repository's
@@ -56,9 +56,9 @@ make -f own/go-s7comm/Makefile image smoke interop
 (`VERSION=vX.Y.Z` to choose). Reports land in `reports/own/<reference>/`.
 
 Last run, 2026-11-07, the Own stack workflow
-([run 42349157492](https://github.com/otfabric/snap7-interop/actions/runs/42349157492)),
+([run 42349157492](https://github.com/otfabric/s7comm-interop/actions/runs/42349157492)),
 go-s7comm v0.12.0 against the v0.6.1 references: smoke passed; against each
 reference 14 pass, 1 known difference (`read-only-reject`, intentional), 0 fail.
-Published as `:v0.12.0`,
+Published under the earlier name, as `snap7-interop-otfabric:v0.12.0`,
 `sha256:3a5e98b34f6fcdfa767b5badcc9b46aad4efdb565e72324045e643888f929eaf`
 (`:latest` follows the newest run).

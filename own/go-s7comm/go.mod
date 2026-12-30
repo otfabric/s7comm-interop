@@ -1,4 +1,4 @@
-module github.com/otfabric/snap7-interop/own/go-s7comm
+module github.com/otfabric/s7comm-interop/own/go-s7comm
 
 go 1.26
 

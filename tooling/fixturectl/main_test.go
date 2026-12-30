@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/otfabric/snap7-interop/internal/fixture"
+	"github.com/otfabric/s7comm-interop/internal/fixture"
 )
 
 // capture runs fn and returns what it wrote to stdout and stderr.

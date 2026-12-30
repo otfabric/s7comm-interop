@@ -1,8 +1,8 @@
-# AGENTS.md — snap7-interop
+# AGENTS.md — s7comm-interop
 
 ## What this is
 
-Deterministic, fixture-driven S7 servers in two independent implementations (the Snap7 C++ server and the python-snap7 server), used as black-box oracles by S7 clients such as go-s7comm. `own/go-s7comm/` puts our own go-s7comm server behind the same contract (`snap7-interop-otfabric`); it is not an independent implementation. Profile: **interoperability**.
+Deterministic, fixture-driven S7 servers in two independent implementations (the Snap7 C++ server and the python-snap7 server), used as black-box oracles by S7 clients such as go-s7comm. `own/go-s7comm/` puts our own go-s7comm server behind the same contract (`s7comm-interop-otfabric`); it is not an independent implementation. Profile: **interoperability**.
 
 ## Organisation standards
 

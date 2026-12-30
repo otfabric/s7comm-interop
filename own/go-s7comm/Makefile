@@ -1,10 +1,10 @@
-# The snap7-interop-otfabric image, from the repository root:
+# The s7comm-interop-otfabric image, from the repository root:
 #   make -f own/go-s7comm/Makefile image smoke interop
 #
 # Apart from the top-level Makefile on purpose: this image is not in the
 # harness release and not built by `make images`.
 
-IMAGE ?= ghcr.io/otfabric/snap7-interop-otfabric:dev
+IMAGE ?= ghcr.io/otfabric/s7comm-interop-otfabric:dev
 # The harness release of the reference images to test against.
 VERSION ?= $(shell git tag -l 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -1)
 REFERENCES ?= native python

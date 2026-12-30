@@ -1,8 +1,8 @@
-# snap7-interop Python server
+# s7comm-interop Python server
 
 Pure-Python S7 server adapter built on pinned `python-snap7==3.9.0`.
 
-Published image: `ghcr.io/otfabric/snap7-interop-python`.
+Published image: `ghcr.io/otfabric/s7comm-interop-python`.
 
 Scope, fixture catalog, and out-of-scope topics:
 [repository README](../../README.md). Compatibility notes:
