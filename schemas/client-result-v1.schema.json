@@ -1,0 +1,622 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/otfabric/s7comm-interop/schemas/client-result-v1.schema.json",
+  "title": "client-result 1.x: what `client <operation>` prints. Observations, no judgement",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "document",
+    "implementation",
+    "operation",
+    "target",
+    "outcome"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "pattern": "^1\\."
+    },
+    "document": {
+      "const": "client-result"
+    },
+    "implementation": {
+      "type": "object",
+      "required": [
+        "name",
+        "adapterVersion",
+        "upstream",
+        "upstreamVersion",
+        "independentEngine"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "adapterVersion": {
+          "type": "string"
+        },
+        "upstream": {
+          "type": "string"
+        },
+        "upstreamVersion": {
+          "type": "string",
+          "minLength": 1
+        },
+        "upstreamRevision": {
+          "type": "string"
+        },
+        "independentEngine": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "operation": {
+      "enum": [
+        "run-fixture",
+        "identity",
+        "state",
+        "protection",
+        "blocks",
+        "block-list",
+        "block-info",
+        "szl"
+      ]
+    },
+    "target": {
+      "type": "object",
+      "required": [
+        "host",
+        "port",
+        "rack",
+        "slot"
+      ],
+      "properties": {
+        "host": {
+          "type": "string"
+        },
+        "port": {
+          "type": "integer"
+        },
+        "rack": {
+          "type": "integer"
+        },
+        "slot": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false
+    },
+    "pduSize": {
+      "type": "integer"
+    },
+    "outcome": {
+      "$ref": "#/$defs/outcome"
+    },
+    "error": {
+      "type": "string"
+    },
+    "nativeError": {
+      "type": "string",
+      "pattern": "^0x[0-9A-F]+$"
+    },
+    "result": {
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "operation": {
+            "const": "run-fixture"
+          },
+          "outcome": {
+            "const": "success"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "result"
+        ],
+        "properties": {
+          "result": {
+            "type": "object",
+            "required": [
+              "fixture",
+              "steps"
+            ],
+            "properties": {
+              "fixture": {
+                "type": "string"
+              },
+              "steps": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/step"
+                }
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "operation": {
+            "const": "identity"
+          },
+          "outcome": {
+            "const": "success"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "result"
+        ],
+        "properties": {
+          "result": {
+            "type": "object",
+            "required": [
+              "orderCode",
+              "version",
+              "moduleTypeName",
+              "serialNumber",
+              "systemName",
+              "copyright",
+              "moduleName"
+            ],
+            "properties": {
+              "orderCode": {
+                "type": "string"
+              },
+              "version": {
+                "type": "string"
+              },
+              "moduleTypeName": {
+                "type": "string"
+              },
+              "serialNumber": {
+                "type": "string"
+              },
+              "systemName": {
+                "type": "string"
+              },
+              "copyright": {
+                "type": "string"
+              },
+              "moduleName": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "operation": {
+            "const": "state"
+          },
+          "outcome": {
+            "const": "success"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "result"
+        ],
+        "properties": {
+          "result": {
+            "type": "object",
+            "required": [
+              "state"
+            ],
+            "properties": {
+              "state": {
+                "enum": [
+                  "run",
+                  "stop",
+                  "unknown"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "operation": {
+            "const": "protection"
+          },
+          "outcome": {
+            "const": "success"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "result"
+        ],
+        "properties": {
+          "result": {
+            "type": "object",
+            "required": [
+              "levelSelector",
+              "levelParameter",
+              "levelValid",
+              "modeSelector",
+              "startupSwitch"
+            ],
+            "properties": {
+              "levelSelector": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 65535
+              },
+              "levelParameter": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 65535
+              },
+              "levelValid": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 65535
+              },
+              "modeSelector": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 65535
+              },
+              "startupSwitch": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 65535
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "operation": {
+            "const": "blocks"
+          },
+          "outcome": {
+            "const": "success"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "result"
+        ],
+        "properties": {
+          "result": {
+            "type": "object",
+            "required": [
+              "counts"
+            ],
+            "properties": {
+              "counts": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "required": [
+                  "OB",
+                  "FB",
+                  "FC",
+                  "DB",
+                  "SFB",
+                  "SFC",
+                  "SDB"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "operation": {
+            "const": "block-list"
+          },
+          "outcome": {
+            "const": "success"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "result"
+        ],
+        "properties": {
+          "result": {
+            "type": "object",
+            "required": [
+              "type",
+              "numbers"
+            ],
+            "properties": {
+              "type": {
+                "type": "string"
+              },
+              "numbers": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                }
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "operation": {
+            "const": "block-info"
+          },
+          "outcome": {
+            "const": "success"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "result"
+        ],
+        "properties": {
+          "result": {
+            "type": "object",
+            "required": [
+              "number",
+              "language",
+              "flags",
+              "mc7Size",
+              "loadSize",
+              "localData",
+              "sbbLength",
+              "checksum",
+              "version",
+              "type",
+              "author",
+              "family",
+              "header"
+            ],
+            "properties": {
+              "number": {
+                "type": "integer"
+              },
+              "language": {
+                "type": "integer"
+              },
+              "flags": {
+                "type": "integer"
+              },
+              "mc7Size": {
+                "type": "integer"
+              },
+              "loadSize": {
+                "type": "integer"
+              },
+              "localData": {
+                "type": "integer"
+              },
+              "sbbLength": {
+                "type": "integer"
+              },
+              "checksum": {
+                "type": "integer"
+              },
+              "version": {
+                "type": "integer"
+              },
+              "type": {
+                "type": "string"
+              },
+              "codeDate": {
+                "type": "string"
+              },
+              "interfaceDate": {
+                "type": "string"
+              },
+              "author": {
+                "type": "string"
+              },
+              "family": {
+                "type": "string"
+              },
+              "header": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "operation": {
+            "const": "szl"
+          },
+          "outcome": {
+            "const": "success"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "result"
+        ],
+        "properties": {
+          "result": {
+            "type": "object",
+            "required": [
+              "id",
+              "index",
+              "recordLength",
+              "recordCount",
+              "dataHex"
+            ],
+            "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 65535
+              },
+              "index": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 65535
+              },
+              "recordLength": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 65535
+              },
+              "recordCount": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 65535
+              },
+              "dataHex": {
+                "type": "string",
+                "pattern": "^([0-9a-f]{2})*$"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "outcome": {
+      "enum": [
+        "success",
+        "address-out-of-range",
+        "write-protected",
+        "unsupported",
+        "refused",
+        "client-unsupported",
+        "timeout",
+        "transport-failure",
+        "protocol-failure",
+        "client-failure"
+      ]
+    },
+    "seen": {
+      "type": "object",
+      "required": [
+        "outcome"
+      ],
+      "properties": {
+        "outcome": {
+          "$ref": "#/$defs/outcome"
+        },
+        "bytesHex": {
+          "type": "string",
+          "pattern": "^([0-9a-f]{2})*$"
+        },
+        "error": {
+          "type": "string"
+        },
+        "nativeError": {
+          "type": "string",
+          "pattern": "^0x[0-9A-F]+$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "step": {
+      "type": "object",
+      "required": [
+        "index",
+        "operation",
+        "outcome"
+      ],
+      "properties": {
+        "outcome": {
+          "$ref": "#/$defs/outcome"
+        },
+        "bytesHex": {
+          "type": "string",
+          "pattern": "^([0-9a-f]{2})*$"
+        },
+        "error": {
+          "type": "string"
+        },
+        "nativeError": {
+          "type": "string",
+          "pattern": "^0x[0-9A-F]+$"
+        },
+        "index": {
+          "type": "integer"
+        },
+        "operation": {
+          "type": "string"
+        },
+        "pduSize": {
+          "type": "integer"
+        },
+        "blockCounts": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "required": [
+            "OB",
+            "FB",
+            "FC",
+            "DB",
+            "SFB",
+            "SFC",
+            "SDB"
+          ]
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/seen"
+          }
+        },
+        "clients": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/seen"
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

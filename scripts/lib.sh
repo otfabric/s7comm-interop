@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT
-# Shared helpers for scripts/smoke.sh and scripts/interop.sh. Source, do not execute.
+# Shared helpers for scripts/smoke.sh, interop.sh and interop-clients.sh. Source, do not execute.
 #
 # Each server runs as a container under the container contract
 # (docs/CONTAINER_CONTRACT.md) with its port published on the loopback
@@ -19,7 +19,9 @@ log() { echo "[$(basename "$0" .sh)] $*" >&2; }
 
 # image_of <adapter>: ADAPTER_IMAGE_<adapter> names an image outside the release
 # set, which this repository's scripts know nothing about.
+# python-stock is the image of python with python-snap7's own handlers.
 image_of() {
+  set -- "${1%-stock}"
   local override="ADAPTER_IMAGE_$1"
   if [[ -n "${!override:-}" ]]; then
     echo "${!override}"
@@ -40,12 +42,16 @@ require_tools() {
 
 # start_server <adapter> <host port> <fixture id> [docker run args...]: runs the
 # image as the contract asks (read-only rootfs, no capability but
-# NET_BIND_SERVICE) and prints the container ID.
+# NET_BIND_SERVICE) and prints the container ID. An empty host port publishes
+# none, for a client in the network namespace of the server.
 start_server() {
   local adapter="$1" port="$2" fixture="$3"
   shift 3
+  [[ "${adapter}" != *-stock ]] || set -- -e SNAP_INTEROP_PYTHON_SERVER=stock "$@"
+  local publish=()
+  [[ -z "${port}" ]] || publish=(-p "127.0.0.1:${port}:102")
   "${DOCKER}" run -d --platform="${BUILD_PLATFORM}" \
-    -p "127.0.0.1:${port}:102" \
+    ${publish[@]+"${publish[@]}"} \
     -v "${ROOT}/fixtures/compiled:/fixtures:ro" \
     --read-only --tmpfs /tmp \
     --tmpfs /run/snap-interop:uid=10001,gid=10001,mode=0755 \

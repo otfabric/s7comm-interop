@@ -10,6 +10,11 @@ Human-facing scope summary: [README.md](../README.md).
 
 ## Status
 
+Snap7 is the official repository since v0.10.0, at the commit that is version 1.4.3
+of its HISTORY.txt, built unmodified. v0.1.0 to v0.9.2 had the SCADACS fork
+(1.4.0 lineage, `f6ff903`). Every result in this document is of the unmodified
+upstream; a result with a patch of ours would say so, and there is none.
+
 Both adapters consume the same compiled fixtures. Black-box equivalence is gated
 by `make interop`. The canonical matrix (22 fixtures) passes on pinned
 `linux/amd64` and `linux/arm64` images.
@@ -18,17 +23,19 @@ by `make interop`. The canonical matrix (22 fixtures) passes on pinned
 
 | Topic | Finding | Impact |
 | --- | --- | --- |
-| Pinned revision | `f6ff90317ca5d54250f4dcd29209689a74e26d82` (SCADACS/snap7) | Native Dockerfile + `versions.yaml` |
+| Pinned revision | `30f37da3114024a71ba93f7fd855c680b97a406f` (davenardella/snap7) | Native Dockerfile + `versions.yaml` |
 | License | LGPL-3.0-or-later | Dynamic link; notices in `THIRD_PARTY_NOTICES.md` and image `/usr/share/doc/snap7/` |
-| Architectures | Upstream unix makefiles lack aarch64; in-tree `adapters/native/snap7/aarch64_linux.mk` | `linux/amd64` and `linux/arm64` images |
-| Port 102 without root | `CAP_NET_BIND_SERVICE` via `setcap` / `cap_add` | Avoid permanent root |
+| Architectures | One upstream makefile, `build/linux/makefile`, without architecture flags | `linux/amd64` and `linux/arm64` images |
+| Port 102 without root | `CAP_NET_BIND_SERVICE`, permitted by `setcap` and raised by the server only | [Privileges](CONTAINER_CONTRACT.md#privileges) |
 | Area registration | `Srv_RegisterArea` keeps caller-owned buffers | Do not reallocate registered vectors |
 | Access policy | RegisterArea ignores `access`; RO fixtures use ResourceLess RW callback | Rejected RO writes → item code `0x0A` → normalized `address-out-of-range` |
 | Out-of-range | RegisterArea path → item code `0x05` | Normalized `address-out-of-range` |
 | Concurrent clients | Supported | `concurrent-reads` |
 | Timers / counters | **deferred** | Not in schema v1 |
-| Identify / SZL / CPU state | Upstream-specific | **deferred** characterization |
-| Multi-item jobs in read-only mode | ResourceLess callback mode crashes (SIGSEGV) after answering a Read Var job of 11 to 15 items or more, or a two-item read whose answer exceeds the PDU; RegisterArea mode does not | Fixtures with a read-only area have at most 10 items ([below](#characterisation-of-the-schema-11-operations)) |
+| Identify / SZL / CPU state | Answered since v0.10.0 with fixed values; the fork refused every SZL with `0xD402` | [Engineering operations](#engineering-operations) |
+| Multi-item jobs in read-only mode | Correct since v0.10.0. The fork crashed (SIGSEGV) on Read Var jobs of 11 items or more | None; checked with 9 to 20 items and with an answer beyond the PDU, on `linux/amd64` and `linux/arm64` |
+| Multi-item write after a REAL or CHAR item | The server looks for the next item in the wrong place and refuses it with `0x07` | `word-lengths` writes REAL alone. [davenardella/snap7#4](https://github.com/davenardella/snap7/issues/4), with the cause and a fix |
+| Refused read | Declares a data length of 4 and sends no data; a recorded S7-300 declares 0. [davenardella/snap7#48](https://github.com/davenardella/snap7/issues/48) | A client that checks the length refuses the answer ([below](#as-clients)) |
 | Word lengths in read-only mode | The ResourceLess callback refuses CHAR, INT and DINT items (`0x0A`) | `word-lengths` has no read-only area |
 | Event codes | Implementation diagnostics only | Not part of interop pass/fail |
 
@@ -46,7 +53,35 @@ by `make interop`. The canonical matrix (22 fixtures) passes on pinned
 | Data length of a write | Stock 3.8.0 read the REAL (`0x07`) length in bits and wrote 1 byte of 4; 3.9.0 reads the REAL, BIT and DINTEGER lengths in bytes. The adapter reads REAL and OCTET STRING lengths in bytes, DINTEGER (`0x06`) in bits, and refuses data that does not fill the item with `0x07`, as native Snap7 does | `adapters/python/tests/test_multi_item.py`; fixture `word-lengths` |
 | Concurrent clients | Thread-per-client | `concurrent-reads` |
 | Timers / counters | **deferred** | Not in schema v1 |
-| Identify / SZL / CPU state | Upstream-specific | **deferred** |
+| Identify / SZL / CPU state | Answered with fixed values | [Engineering operations](#engineering-operations) |
+| Refused read | Stock and adapter differ; since v0.10.0 the adapter declares a data length of 0, as a recorded S7-300 does (before: 4, copied from Snap7) | `out-of-range` |
+
+## Who answers
+
+A result is evidence for the implementation that made the answer, and part of the
+answers are made by our adapters. This table says which.
+
+| Role | Made by the implementation | Made by our adapter |
+| --- | --- | --- |
+| native server | Everything on a fixture without a read-only area | On a fixture with one: the bytes of a read and the decision to refuse, in Snap7's callback. Snap7 makes the codes and the PDU |
+| python server | Connection, setup, PDU size, block functions, SZL | Every Read Var and Write Var answer (`InteropServer`), aligned with native Snap7 |
+| python server, `SNAP_INTEROP_PYTHON_SERVER=stock` | Everything | Nothing |
+| native client, python client | The requests, the decoding, the error | The name of the outcome (`docs/CONTAINER_CONTRACT.md`); the original is in `nativeError` and `error` |
+
+So a Read Var or Write Var result of the python server is not evidence for
+python-snap7 by itself. `make interop-stock` gives that evidence, in CI on both
+architectures, by running every fixture with python-snap7's own handlers:
+
+| Fixtures | Stock python-snap7 | What the pass of the python server rests on |
+| --- | --- | --- |
+| 20 of 22 | pass | python-snap7 gives the same result by itself: independent of Snap7 and of the adapter |
+| `read-only-reject`, `multi-item-read-only` | known difference: `0x03` instead of `0x0A` | the adapter: agreement with native Snap7 by construction |
+
+A recorded CPU 1214C sends `0x03`, as stock python-snap7 does
+([below](#write-to-a-read-only-area-0x03-and-0x0a)). The fixtures compare outcomes and
+bytes, not every byte of a PDU: the cases that the fixtures leave out are in the table
+of [Characterisation](#characterisation-of-the-schema-11-operations), whose python
+column is the adapter's.
 
 ## Capabilities
 
@@ -57,13 +92,14 @@ The capability tokens and which adapter has them: [CAPABILITIES.md](CAPABILITIES
 | Topic | Native | Python | Interop handling |
 | --- | --- | --- | --- |
 | Distinct `write-protected` (item `0x03`) | ResourceLess callback fails as not-available (`0x0A`) | Matches native with `0x0A` | Fixture `read-only-reject` expects `address-out-of-range`; follow-up read proves bytes unchanged. Our own `otfabric` image (not a reference) sends `0x03`, reported as `write-protected`: an intentional difference, listed in `tests/known-differences.tsv` ([below](#write-to-a-read-only-area-0x03-and-0x0a)) |
-| Identify / SZL / CPU state | Upstream-specific | Upstream-specific | Deferred — not in fixture matrix |
+| Identify / SZL / CPU state | Its own fixed values | Its own fixed values | Not in the fixtures: the values are made up. The clients are compared on them ([below](#engineering-operations)) |
 | Timers / counters | Deferred | Deferred | Not in schema v1 until characterized |
 | Block list | Answered | Answered, identical | Fixture `block-list`. The `otfabric` image refuses user data (`0x8104`): `unsupported`, listed in `tests/known-differences.tsv` |
 
 ## Characterisation of the schema 1.1 operations
 
-Probed before writing the 1.1.0 fixtures: native Snap7 (SCADACS f6ff903),
+Probed before writing the 1.1.0 fixtures and again with raw PDUs for the pin of
+v0.10.0, which changed two rows (marked): native Snap7,
 python-snap7 3.9.0 behind the adapter, and the `otfabric` image (go-s7comm
 v0.27.0), all with a 480-byte PDU and raw S7 PDUs. A fixture covers only what
 both references agree on; the rest is recorded here.
@@ -95,7 +131,7 @@ each to the same bytes. Native's fill byte is not initialised (for example
 | Read Var of 21 or 30 items | answers the first 20 (`0414`) | answers all | answers all |
 | Read answer larger than the PDU (463 or 600 bytes, or 2 × 300) | answered (beyond the PDU) | answered (beyond the PDU) | `0x8500` |
 | Write request of 453 bytes (one byte over the PDU) | accepted | accepted | connection closed |
-| Multi-item read of 11 to 15 or more items, read-only mode | **crash** (SIGSEGV after the answer) | answered | answered |
+| Multi-item read of 11 to 15 or more items, read-only mode | answered (v0.10.0; the fork crashed) | answered | answered |
 | BIT read with count 2 | `0x05` | success | `0x05` |
 | DINT write, data transport `0x06`, length in bytes | `0x07` (reads it as bits) | `0x07` since v0.9.0 | accepted (reads it as bytes, as Wireshark does) |
 | Write data shorter than the item | `0x07` | `0x07` since v0.9.0 | `0x07` |
@@ -108,12 +144,48 @@ each to the same bytes. Native's fill byte is not initialised (for example
 | Timers and counters | `0x0A` | `0x0A` | `0x0A` (no fixture can register them) |
 | Unknown function `0x99` | no answer (timeout) | `0x8001`, ROSCTR 2 | `0x8104` |
 | PLC stop | accepted | accepted | `0x8104` |
-| SZL `0x0011`, `0x001C`, `0x0424`, `0x0131`, `0x0000` | refused (`d402`) | answered | `0x8104` |
+| SZL `0x0011`, `0x001C`, `0x0424`, `0x0131`, `0x0000` | answered (v0.10.0; the fork refused with `d402`) | answered | `0x8104` |
 | Read clock | answered (time-dependent) | answered (time-dependent) | `0x8104` |
 
-The native crash is in Snap7's ResourceLess path, which the adapter uses only
-for a fixture with a read-only area. Reported upstream as
-[SCADACS/snap7#27](https://github.com/SCADACS/snap7/issues/27), tracked in [#46](https://github.com/otfabric/s7comm-interop/issues/46).
+The crash of the fork was in Snap7's ResourceLess path, which the adapter uses only
+for a fixture with a read-only area. It is reported to the fork as
+[SCADACS/snap7#27](https://github.com/SCADACS/snap7/issues/27) and tracked in
+[#46](https://github.com/otfabric/s7comm-interop/issues/46); the official repository
+has it fixed.
+
+## As clients
+
+Snap7's and python-snap7's own clients run the fixtures against both servers
+(`make interop-clients`). Snap7's client passes all 22 on both. python-snap7's
+client passes 18 of 22 on its own server; the three multi-item fixtures and
+`word-lengths` need one job of several items, which it does not have
+([CAPABILITIES.md](CAPABILITIES.md#as-a-client)). They count as unsupported.
+
+A pair of a client and a server from the same library is not independent
+evidence. The pairs that are: Snap7's client with python-snap7's server, and
+python-snap7's client with Snap7's server.
+Even there the answers of the python server are the adapter's
+([Who answers](#who-answers)).
+
+Known differences ([tests/known-client-differences.tsv](../tests/known-client-differences.tsv)):
+
+| Case | What happens | Side |
+| --- | --- | --- |
+| python-snap7's client reads out of range on Snap7's server | "Data item is truncated": the answer is `05 00 00 04` and has no data. The recorded S7-300 answers `0A 00 00 00`. [davenardella/snap7#48](https://github.com/davenardella/snap7/issues/48) | Snap7's server |
+| Information about a block that does not exist, on Snap7's server | The S7 header of the answer is never set, so it holds what was in memory: zeros, or the header of an earlier answer. Snap7's client does not check it; python-snap7 reports a protocol error. Recorded S7-300 CPUs answer with a header and 26 bytes. [davenardella/snap7#49](https://github.com/davenardella/snap7/issues/49) | Snap7's server |
+| Firmware version, on Snap7's server | Snap7's client says 32.9.9, python-snap7 3.2.6. Snap7's client takes the last 3 bytes of the list, here the record of the boot loader | Snap7's client |
+
+python-snap7's `read_szl` returns a header of its own (the size, 1 record) and leaves
+the PLC's record length and count in the data. The adapter reads them there.
+
+## Engineering operations
+
+Identity, CPU state, protection, block counts, block list, block information and
+SZL are compared between the clients: both ask one server and must see the same
+([tests/client-operations.tsv](../tests/client-operations.tsv), results
+`agreement.<server>.<operation>`). This proves that two implementations read the
+same bytes alike. It proves nothing about the values: both servers make them up,
+and neither set is a recorded CPU.
 
 ### Write to a read-only area: `0x03` and `0x0A`
 

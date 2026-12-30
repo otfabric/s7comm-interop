@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/otfabric/s7comm-interop/schemas/capabilities-v1.schema.json",
+  "title": "capabilities 1.x: what `print-capabilities` prints",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "document",
+    "implementation",
+    "roles",
+    "server",
+    "client",
+    "clientOperations"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "pattern": "^1\\."
+    },
+    "document": {
+      "const": "capabilities"
+    },
+    "implementation": {
+      "type": "object",
+      "required": [
+        "name",
+        "adapterVersion",
+        "upstream",
+        "upstreamVersion",
+        "independentEngine"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "adapterVersion": {
+          "type": "string"
+        },
+        "upstream": {
+          "type": "string"
+        },
+        "upstreamVersion": {
+          "type": "string",
+          "minLength": 1
+        },
+        "upstreamRevision": {
+          "type": "string"
+        },
+        "independentEngine": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "roles": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "server",
+          "client"
+        ]
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "server": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^(area|operation|access)\\.[a-z-]+$"
+      },
+      "uniqueItems": true
+    },
+    "client": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^(area|operation|access)\\.[a-z-]+$"
+      },
+      "uniqueItems": true
+    },
+    "clientOperations": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "run-fixture",
+          "identity",
+          "state",
+          "protection",
+          "blocks",
+          "block-list",
+          "block-info",
+          "szl"
+        ]
+      },
+      "uniqueItems": true
+    }
+  }
+}

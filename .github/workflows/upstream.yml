@@ -2,7 +2,7 @@ name: Upstream
 run-name: "Upstream check (${{ github.event_name }})"
 
 # Daily check of every pin against the latest upstream: python-snap7 against
-# its latest stable PyPI release, Snap7 (SCADACS fork, pinned by commit)
+# its latest stable PyPI release, Snap7 (pinned by commit, no tags)
 # against the HEAD of its default branch (scripts/latest-upstream.py), and the
 # digest of every base image. A server whose pin is behind is built at the
 # latest upstream and smoke-probed (make candidate-<server>; once per

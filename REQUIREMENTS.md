@@ -7,9 +7,9 @@ What this repository must do and must not do.
 
 ## Purpose
 
-Deterministic, fixture-driven S7 servers from independent implementations (the
-Snap7 C++ server and the python-snap7 server), packaged as containers that behave
-the same way, so that an S7 client can be tested against more than one
+Deterministic, fixture-driven S7 servers and clients from independent
+implementations (Snap7 and python-snap7), packaged as containers that behave the
+same way, so that an S7 client or server can be tested against more than one
 implementation without owning any of them.
 
 It is not an S7 implementation, not a PLC simulator and not a general
@@ -37,7 +37,7 @@ protocol-testing framework ([README.md](README.md#out-of-scope-and-why)).
 | Fixtures, fixture compiler and validation | yes | no |
 | Container contract, capability tokens | yes | no |
 | Image builds and publishing, licence compliance | yes | no |
-| Self-tests of the reference servers (`make smoke interop`) | yes | no |
+| Self-tests of the references (`make smoke interop interop-clients`) | yes | no |
 | Client API assertions about a library | no | yes |
 | Compatibility claims and release qualification of a library | no | yes |
 

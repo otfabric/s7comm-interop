@@ -44,7 +44,6 @@ require_file .gitignore
 require_file Makefile
 require_file compose.yaml
 require_file versions.yaml
-require_file adapters/native/snap7/aarch64_linux.mk
 require_file scripts/sbom.sh
 require_file scripts/scan.sh
 require_file scripts/check-notices.sh
@@ -66,6 +65,10 @@ require_dir own/go-s7comm
 require_dir reports
 require_file tests/cases.tsv
 require_file tests/known-differences.tsv
+require_file tests/client-operations.tsv
+require_file tests/known-client-differences.tsv
+require_file schemas/client-result-v1.schema.json
+require_file schemas/capabilities-v1.schema.json
 require_file REQUIREMENTS.md
 require_file licenses/LGPL-3.0.txt
 require_dir docs/adr
@@ -80,6 +83,7 @@ require_file internal/s7client/client.go
 require_file scripts/lib.sh
 require_file scripts/smoke.sh
 require_file scripts/interop.sh
+require_file scripts/interop-clients.sh
 require_file scripts/retry.sh
 require_file scripts/check-versions.sh
 require_file scripts/validate-fixtures.py
@@ -95,7 +99,8 @@ for adr in \
   docs/adr/0002-canonical-byte-compilation.md \
   docs/adr/0003-independent-server-implementations.md \
   docs/adr/0004-normalized-error-categories.md \
-  docs/adr/0005-independent-repository-probe.md
+  docs/adr/0005-independent-repository-probe.md \
+  docs/adr/0006-client-role.md
 do
   require_file "${adr}"
 done
@@ -109,7 +114,7 @@ require_file adapters/native/README.md
 require_file adapters/python/README.md
 
 echo "==> checking versions.yaml upstream pins"
-if grep -Eq 'revision: "f6ff90317ca5d54250f4dcd29209689a74e26d82"' versions.yaml; then
+if grep -Eq 'revision: "30f37da3114024a71ba93f7fd855c680b97a406f"' versions.yaml; then
   ok "native_snap7 revision pinned"
 else
   fail "native_snap7.revision must remain the pinned immutable SHA"

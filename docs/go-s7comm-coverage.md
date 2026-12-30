@@ -43,7 +43,7 @@ All rows above pass `make interop` on both pinned server images.
 | `ProbeReadableRanges` | client-side | Scan over `ReadArea`; servers covered by OOR + span fixtures |
 | `CompareRead` | client-side | Multi-session orchestration in the client |
 | `Discover` / `ProbeRackSlots` | out of server memory scope | Network topology, not fixture memory contract |
-| `Identify` / `GetCPUState` / SZL / diag | **deferred** | Characterize both servers before freezing expectations |
+| `Identify` / `GetCPUState` / SZL | server values not gated | Both servers make their values up; go-s7comm's server can be tested with the clients of both images |
 | `UploadBlock` | **deferred** | Outside initial memory interop scope |
 | Timers / counters (`AreaTimer` / `AreaCounter`) | **deferred** | Need equivalent semantics on both adapters |
 | Multi-PDU chunking of spans larger than PDU | client-side (M7) | `large-read` is a large *single* request; chunking is go-s7comm `ReadArea` |

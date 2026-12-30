@@ -41,7 +41,7 @@ check "otfabric runtime image digest" \
   "$(sed -nE 's/^ARG DEBIAN_DIGEST=(sha256:[0-9a-f]+).*/\1/p' own/go-s7comm/Dockerfile)"
 
 snap7_revision="$(sed -nE 's/^ARG SNAP7_REVISION=(.+)$/\1/p' adapters/native/Dockerfile)"
-check "Snap7 version (the fork has no releases: the short revision)" \
+check "Snap7 version (upstream has no tags: the short revision)" \
   "$(yaml '/^native_snap7:/,/^[a-z]/ s/^  version: "([^"]+)".*/\1/p')" \
   "${snap7_revision:0:12}"
 

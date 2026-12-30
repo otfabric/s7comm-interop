@@ -1,0 +1,16 @@
+# Classified differences in the client role, for scripts/interop-clients.sh
+# (scripts/client-results.py). docs/COMPATIBILITY.md explains each.
+#
+# A failure listed here with exactly this reason is a known difference, not a
+# pass. An entry that no longer reproduces fails the run.
+#
+# Columns, separated by tabs:
+#   1  id: the result ID in results.json
+#   2  scope: role@peer
+#   3  upstream version the difference was seen in
+#   4  evidence URL
+#   5  the exact reason of the failure
+#   6  what differs and why
+client.python.native.out-of-range	client@native	snap7 30f37da31140	https://github.com/davenardella/snap7/issues/48	step 1 rejected-read: got protocol-failure, want address-out-of-range; step 2 rejected-read: got protocol-failure, want address-out-of-range	Snap7's server declares 4 data bytes in the answer to a refused read and sends none; a recorded S7-300 declares 0. python-snap7 refuses the answer as truncated (davenardella/snap7#48)
+agreement.native.identity	client@native	snap7 30f37da31140	https://github.com/davenardella/snap7/blob/30f37da3114024a71ba93f7fd855c680b97a406f/src/core/s7_micro_client.cpp#L1962	version: native "32.9.9", python "3.2.6"	Snap7's client takes the version from the last 3 bytes of the whole list, here the boot loader's record; python-snap7 takes it from the firmware record
+agreement.native.block-info-missing	client@native	snap7 30f37da31140	https://github.com/davenardella/snap7/issues/49	outcome: native refused, python protocol-failure	Snap7's server does not set the S7 header of this answer (davenardella/snap7#49); its own client does not check that, python-snap7 does

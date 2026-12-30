@@ -246,3 +246,49 @@ func TestCapabilitiesWriteError(t *testing.T) {
 		t.Fatalf("exit %d, want 1", code)
 	}
 }
+
+func TestJudgeCommand(t *testing.T) {
+	const fixture = "../../fixtures/compiled/basic-db.compiled.json"
+	dir := t.TempDir()
+	write := func(name, second string) string {
+		doc := `{"schemaVersion":"1.0","document":"client-result","operation":"run-fixture","outcome":"success",
+			"implementation":{"name":"peer"},"result":{"fixture":"basic-db","steps":[
+			{"index":0,"operation":"read","outcome":"success","bytesHex":"0102030405060708"},` + second + `]}}`
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, []byte(doc), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	good := write("good.json", `{"index":1,"operation":"read","outcome":"success","bytesHex":"0000000000000000"}`)
+	bad := write("bad.json", `{"index":1,"operation":"read","outcome":"success","bytesHex":"01"}`)
+	broken := filepath.Join(dir, "broken.json")
+	if err := os.WriteFile(broken, []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(dir, "judged")
+	for _, tc := range []struct {
+		name   string
+		args   []string
+		code   int
+		stdout string
+	}{
+		{"pass", []string{"--fixture", fixture, "--observed", good, "--server", "native"}, 0, `"status": "pass"`},
+		{"fail", []string{"--fixture", fixture, "--observed", bad, "--server", "native"}, 1, `"status": "fail"`},
+		{"to a file", []string{"--fixture", fixture, "--observed", good, "--server", "native", "--out", out}, 0, ""},
+		{"no such directory", []string{"--fixture", fixture, "--observed", good, "--server", "native", "--out", filepath.Join(dir, "x", "y")}, 1, ""},
+		{"no document", []string{"--fixture", fixture, "--observed", broken, "--server", "native"}, 1, ""},
+		{"no file", []string{"--fixture", fixture, "--observed", filepath.Join(dir, "none"), "--server", "native"}, 1, ""},
+		{"no fixture", []string{"--fixture", filepath.Join(dir, "none"), "--observed", good, "--server", "native"}, 1, ""},
+		{"no server", []string{"--fixture", fixture, "--observed", good}, 2, ""},
+		{"unknown flag", []string{"--nonsense"}, 2, ""},
+	} {
+		code, stdout, stderr := capture(t, func() int { return run(append([]string{"judge"}, tc.args...)) })
+		if code != tc.code || !strings.Contains(stdout, tc.stdout) || (tc.stdout == "" && stdout != "") {
+			t.Errorf("%s: exit %d, stdout %q, stderr %q", tc.name, code, stdout, stderr)
+		}
+	}
+	if doc, err := os.ReadFile(out); err != nil || !strings.Contains(string(doc), `"client": "peer"`) {
+		t.Errorf("--out: %s, %v", doc, err)
+	}
+}

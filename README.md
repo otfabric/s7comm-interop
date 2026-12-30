@@ -7,8 +7,8 @@
 [![Go](https://img.shields.io/badge/Go-1.26-00ADD8?logo=go&logoColor=white)](versions.yaml)
 [![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)](versions.yaml)
 
-Deterministic, fixture-driven interoperability servers for testing S7 clients
-against two independent implementations of classic S7comm: Snap7 and python-snap7.
+Deterministic, fixture-driven interoperability servers and clients for testing S7
+software against two independent implementations of classic S7comm: Snap7 and python-snap7.
 
 **Status:** Ready for use. Both images build for `linux/amd64` and `linux/arm64`,
 the full canonical fixture matrix passes dual interop (`make interop`), and
@@ -16,8 +16,8 @@ images publish to GHCR. Remaining work is listed under [Open TODOs](#open-todos)
 
 | Image | Registry |
 | --- | --- |
-| Native Snap7 server | `ghcr.io/otfabric/s7comm-interop-native` |
-| Pure-Python server | `ghcr.io/otfabric/s7comm-interop-python` |
+| Snap7, server and client | `ghcr.io/otfabric/s7comm-interop-native` |
+| python-snap7, server and client | `ghcr.io/otfabric/s7comm-interop-python` |
 
 The harness had two earlier names. An image keeps the name it was published
 under, and every old tag and digest stays available:
@@ -80,6 +80,21 @@ make interop                 # all canonical fixtures
 FIXTURE=basic-db make interop
 ```
 
+The same fixtures run with the clients of both implementations, and seven
+engineering operations with them (identity, CPU state, protection, block counts,
+block list, block information, SZL):
+
+```bash
+make interop-clients         # every client against every server
+```
+
+To test a server of your own, point a client at it:
+
+```bash
+docker run --rm --cap-drop ALL --add-host host.docker.internal:host-gateway \
+  ghcr.io/otfabric/s7comm-interop-native:0.10.0 client identity --host host.docker.internal --port 1102
+```
+
 Reports land under `reports/<fixture-id>/` (`report.json`, `report.md`, `junit.xml`).
 `reports/results.json` is the organisation's
 [interop-result-v1](schemas/interop-result-v1.schema.json), derived from them: one
@@ -99,7 +114,7 @@ Client API mapping for go-s7comm is in
 | Optimized S7-1200/1500 DBs | **out of scope (v1)** | Classic DB addressing only until characterized |
 | Production PLC simulator | **out of scope** | Test infrastructure only; see [SECURITY.md](SECURITY.md) |
 | Timers / counters areas | **deferred** | Need equivalent semantics on both adapters before schema freeze |
-| Identify / SZL / CPU state / diagnostics | **deferred** | Upstream-specific; characterize both servers first |
+| Expected values for Identify / SZL / CPU state | **out of scope** | The servers make theirs up. The clients are compared on them, and can test a server that has real ones |
 | Block upload / download | **deferred** | Outside memory interop contract (the block list is covered by `block-list`) |
 | Client-only APIs (`ProbeReadableRanges`, `CompareRead`, discovery, rack/slot probe) | **not fixture-gated here** | Orchestration belongs in the client; servers covered by OOR/span/memory fixtures |
 | Multi-PDU client chunking beyond negotiated PDU | **client-side** | `large-read` covers a large *single* request; go-s7comm chunks larger spans |
@@ -117,9 +132,8 @@ Potential follow-ups (not blockers for current GHCR consumption):
 | Wire `go-s7comm` CI to pinned GHCR digests | Downstream: pull both images, run the client suite, retain logs on failure |
 | AddressSanitizer / UndefinedBehaviorSanitizer CI for the native adapter | Optional hardening for `adapters/native` |
 | Timers / counters memory areas | Characterize both adapters, then extend schema + fixtures |
-| Identify / SZL / CPU state / diagnostics | Characterize both adapters before freezing expectations |
 | Block upload / download | Outside current memory interop contract |
-| Native Snap7 crash on multi-item jobs in read-only mode | Characterised in [COMPATIBILITY.md](docs/COMPATIBILITY.md#characterisation-of-the-schema-11-operations); reported as [SCADACS/snap7#27](https://github.com/SCADACS/snap7/issues/27), tracked in [#46](https://github.com/otfabric/s7comm-interop/issues/46) |
+| A client of a third lineage | Snap7 and python-snap7 share ancestry in their API; a client such as Apache PLC4X would add an independent one |
 | Real-CPU read-only write capture | Recorded for an S7-1200 (CPU 1214C, V4.2: item `0x03`, [COMPATIBILITY.md](docs/COMPATIBILITY.md#write-to-a-read-only-area-0x03-and-0x0a)); an S7-300 or S7-1500 is still open ([#19](https://github.com/otfabric/s7comm-interop/issues/19)) |
 | Optimized S7-1200/1500 DB addressing | Out of v1 scope until characterized |
 
@@ -235,6 +249,8 @@ make ci                 # lint, tests, fixture goldens, case lists, version pins
 make images             # build every adapter image (ADAPTERS, default: native python)
 make smoke              # container-contract smoke test of each (scripts/smoke.sh <adapter>)
 make interop            # every case of tests/cases.tsv on both servers (scripts/interop.sh native python)
+make interop-clients    # every client against every server (scripts/interop-clients.sh native python)
+make interop-stock      # the fixtures against python-snap7's own handlers
 make documents          # check reports/results.json against the schema and the run rules
 make capabilities       # the capability tokens every server is run with
 make candidate-python CANDIDATE_VERSION=<v>  # smoke a newer python-snap7 (pins untouched)
@@ -282,12 +298,12 @@ go-s7comm CI
 s7comm-interop/
 ├── README.md / REQUIREMENTS.md / RELEASE.md / SECURITY.md / THIRD_PARTY_NOTICES.md / CONTRIBUTING.md
 ├── Makefile / compose.yaml / versions.yaml / licenses/
-├── adapters/{native,python}/    # the reference servers, one image each
+├── adapters/{native,python}/    # the references, one image each
 ├── own/go-s7comm/               # our own stack (otfabric image), not a reference
 ├── fixtures/{schema,canonical,invalid,compiled}/
-├── schemas/                     # interop-result-v1
-├── scripts/                     # lib.sh, smoke.sh, interop.sh, results writer, checks
-├── tests/{cases,known-differences}.tsv
+├── schemas/                     # interop-result-v1, client-result-v1, capabilities-v1
+├── scripts/                     # lib.sh, smoke.sh, interop.sh, interop-clients.sh, results writers, checks
+├── tests/                       # cases, client operations and the known differences of each
 ├── tooling/{fixturectl,interop-probe}/  # fixture compiler and the harness's own S7 client (Go)
 ├── internal/{fixture,interop,s7client}/
 ├── docs/{CONTAINER_CONTRACT,FIXTURES,CAPABILITIES,COMPATIBILITY}.md, docs/adr/

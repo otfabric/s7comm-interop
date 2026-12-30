@@ -7,7 +7,8 @@
 tests/cases.tsv must name every canonical fixture once, with the capability
 tokens the fixture requires, and a compiled golden must exist for each.
 tests/known-differences.tsv rows must name a listed fixture, an existing step and an
-outcome interop-probe reports, with an http(s) evidence URL. The fixtures
+outcome interop-probe reports, with an http(s) evidence URL. The two lists of
+the client role must name existing results and operations. The fixtures
 themselves are validated by fixturectl (make test, make fixtures-check).
 """
 
@@ -71,6 +72,32 @@ def problems(root=ROOT):
             out.append("known-differences.tsv: %s %s: unknown outcome %s" % (adapter, fid, outcome))
         if not evidence.startswith(("https://", "http://")):
             out.append("known-differences.tsv: %s %s: evidence is not a URL" % (adapter, fid))
+    return out + client_problems(root, seen)
+
+
+def client_problems(root, cases):
+    out = []
+    operations = set()
+    for row in rows(root / "tests" / "client-operations.tsv"):
+        if len(row) != 3:
+            out.append("client-operations.tsv: %r: want 3 tab-separated columns" % row)
+        elif row[0] in operations:
+            out.append("client-operations.tsv: %s listed twice" % row[0])
+        else:
+            operations.add(row[0])
+    for row in rows(root / "tests" / "known-client-differences.tsv"):
+        if len(row) != 6:
+            out.append("known-client-differences.tsv: %r: want 6 tab-separated columns" % row)
+            continue
+        rid, evidence, reason = row[0], row[3], row[4]
+        parts = rid.split(".")
+        if not (len(parts) == 4 and parts[0] == "client" and parts[3] in cases
+                or len(parts) == 3 and parts[0] == "agreement" and parts[2] in operations):
+            out.append("known-client-differences.tsv: %s is not a result of scripts/interop-clients.sh" % rid)
+        if not evidence.startswith("https://"):
+            out.append("known-client-differences.tsv: %s: evidence is not a URL" % rid)
+        if not reason:
+            out.append("known-client-differences.tsv: %s: no reason" % rid)
     return out
 
 
@@ -79,7 +106,7 @@ def main():
     for p in bad:
         print("FAIL " + p, file=sys.stderr)
     if not bad:
-        print("ok   tests/cases.tsv and tests/known-differences.tsv agree with the fixtures")
+        print("ok   the lists in tests/ agree with the fixtures")
     return 1 if bad else 0
 
 

@@ -32,7 +32,7 @@ PLATFORMS ?= linux/amd64,linux/arm64
 ARCH ?= $(shell uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
 RETRY := scripts/retry.sh
 
-.PHONY: help all fmt lint test ci validate documents bootstrap-check build fixturectl probe-bin \
+.PHONY: help all fmt lint test ci validate documents bootstrap-check build fixturectl probe-bin interop-clients \
 	fixtures fixtures-check fixtures-update capabilities print-adapters print-published-adapters \
 	buildx-setup buildx publish-arch publish-manifest digests clean smoke \
 	native python images publish up down probe smoke-native smoke-python \
@@ -237,6 +237,12 @@ candidate-python: probe-bin ## Build + smoke the Python image at a python-snap7 
 
 interop: images probe-bin ## Cross-stack self-test: every case of tests/cases.tsv on the two ADAPTERS (FIXTURE=id optional)
 	@scripts/interop.sh $(ADAPTERS)
+
+interop-stock: images probe-bin ## The cases against python-snap7's own handlers instead of the adapter's (docs/COMPATIBILITY.md)
+	@REPORT_DIR=$(REPORT_DIR)/stock scripts/interop.sh native python-stock
+
+interop-clients: images probe-bin ## Every client adapter against every server adapter (FIXTURE=id optional)
+	@scripts/interop-clients.sh $(ADAPTERS)
 
 report: ## Show latest interop markdown reports
 	@ls -1 reports/*/report.md 2>/dev/null || echo "no reports yet; run make interop"
