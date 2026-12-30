@@ -174,7 +174,7 @@ def convert(reports, started, finished, reproduce, fixtures, servers=DEFAULT_SER
         path = Path(reports) / fixture / "report.json"
         results.append(result_of(fixture, ms, json.loads(path.read_text()) if path.exists() else None, roles, adapters, known, reports))
     probe = {"name": "interop-probe", "version": interop_result.version_field(str(ROOT), "interop_version"), "independent": False}
-    doc = {"schemaVersion": "1.0", "repository": "otfabric/snap7-interop",
+    doc = {"schemaVersion": "1.0", "repository": "otfabric/s7comm-interop",
            "interopVersion": interop_result.version_field(str(ROOT), "interop_version"),
            "contractVersion": interop_result.version_field(str(ROOT), "contract_version"),
            "gitSha": interop_result.git_sha(str(ROOT)), "startedAt": started, "finishedAt": finished,

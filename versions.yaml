@@ -1,7 +1,7 @@
-# Machine-readable version manifest for snap7-interop.
+# Machine-readable version manifest for s7comm-interop.
 # Image digests and upstream pins are release artifacts; do not float tags.
 
-interop_version: "0.9.2"
+interop_version: "0.10.0"
 contract_version: "1.1"       # docs/CONTAINER_CONTRACT.md
 fixture_schema: "1.1.0"
 fixture_compiler: "0.1.0"
@@ -43,8 +43,8 @@ tooling:
   python: "3.12"
 
 images:
-  native: "ghcr.io/otfabric/snap7-interop-native"
-  python: "ghcr.io/otfabric/snap7-interop-python"
+  native: "ghcr.io/otfabric/s7comm-interop-native"
+  python: "ghcr.io/otfabric/s7comm-interop-python"
 
 # Our own stack behind the same contract (ADR-0012 in otfabric/engineering).
 # Not an independent implementation and not part of a harness release: the
@@ -52,7 +52,7 @@ images:
 # go-s7comm release and publishes :<go-s7comm version> and :latest. No pin.
 own_implementations:
   otfabric:
-    image: "ghcr.io/otfabric/snap7-interop-otfabric"
+    image: "ghcr.io/otfabric/s7comm-interop-otfabric"
     library: "github.com/otfabric/go-s7comm"
     source: "own/go-s7comm"
     independent_engine: false

@@ -1,6 +1,6 @@
 # Documentation
 
-Index of design and reference docs for `snap7-interop`.
+Index of design and reference docs for `s7comm-interop`.
 
 ## Table of contents
 

@@ -1,7 +1,7 @@
 name: Own stack (go-s7comm)
-run-name: "Build snap7-interop-otfabric from the latest go-s7comm, by @${{ github.actor }} on ${{ github.ref_name }}"
+run-name: "Build s7comm-interop-otfabric from the latest go-s7comm, by @${{ github.actor }} on ${{ github.ref_name }}"
 
-# Manual only. Builds ghcr.io/otfabric/snap7-interop-otfabric from the latest
+# Manual only. Builds ghcr.io/otfabric/s7comm-interop-otfabric from the latest
 # go-s7comm release, tests it with the self-tests and reference images of the
 # latest harness release, scans it with the release gate (fixable CRITICAL and
 # HIGH) and, when run from main, publishes it as :<go-s7comm version> and
@@ -22,7 +22,7 @@ concurrency:
 
 env:
   GOWORK: "off"
-  IMAGE: ghcr.io/otfabric/snap7-interop-otfabric
+  IMAGE: ghcr.io/otfabric/s7comm-interop-otfabric
   BASE_REGISTRY: mirror.gcr.io/library
 
 jobs:
@@ -91,7 +91,7 @@ jobs:
       VERSION: ${{ needs.version.outputs.harness }}
       UPSTREAM: ${{ needs.version.outputs.upstream }}
       REVISION: ${{ needs.version.outputs.revision }}
-      OWN_IMAGE: ghcr.io/otfabric/snap7-interop-otfabric:ci
+      OWN_IMAGE: ghcr.io/otfabric/s7comm-interop-otfabric:ci
       BUILD_PLATFORM: linux/${{ matrix.arch }}
     steps:
       - uses: actions/checkout@v7
@@ -135,11 +135,11 @@ jobs:
         run: |
           for a in native python; do
             for attempt in 1 2 3; do
-              docker pull --quiet "ghcr.io/otfabric/snap7-interop-${a}:${VERSION}" && break
+              docker pull --quiet "ghcr.io/otfabric/s7comm-interop-${a}:${VERSION}" && break
               [ "${attempt}" -lt 3 ] || exit 1
               sleep $((attempt * 15))
             done
-            echo "- snap7-interop-${a}:${VERSION}" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "- s7comm-interop-${a}:${VERSION}" | tee -a "$GITHUB_STEP_SUMMARY"
           done
 
       - name: Smoke, cross-stack self-test against the references, documents

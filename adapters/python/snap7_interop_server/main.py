@@ -1,4 +1,4 @@
-"""Entry point for the pure-Python snap7-interop server."""
+"""Entry point for the pure-Python s7comm-interop server."""
 
 from __future__ import annotations
 

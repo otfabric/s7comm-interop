@@ -1,14 +1,14 @@
-# snap7-interop
+# s7comm-interop
 
-[![CI](https://github.com/otfabric/snap7-interop/actions/workflows/ci.yml/badge.svg)](https://github.com/otfabric/snap7-interop/actions/workflows/ci.yml)
+[![CI](https://github.com/otfabric/s7comm-interop/actions/workflows/ci.yml/badge.svg)](https://github.com/otfabric/s7comm-interop/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Latest Release](https://img.shields.io/github/v/release/otfabric/snap7-interop?label=release)](https://github.com/otfabric/snap7-interop/releases)
+[![Latest Release](https://img.shields.io/github/v/release/otfabric/s7comm-interop?label=release)](https://github.com/otfabric/s7comm-interop/releases)
 [![Platforms](https://img.shields.io/badge/platforms-linux%2Famd64%20%7C%20linux%2Farm64-informational)](#published-images-ghcr)
 [![Go](https://img.shields.io/badge/Go-1.26-00ADD8?logo=go&logoColor=white)](versions.yaml)
 [![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)](versions.yaml)
 
-Deterministic, fixture-driven Snap7 interoperability servers for testing S7
-clients against two independent implementations.
+Deterministic, fixture-driven interoperability servers for testing S7 clients
+against two independent implementations of classic S7comm: Snap7 and python-snap7.
 
 **Status:** Ready for use. Both images build for `linux/amd64` and `linux/arm64`,
 the full canonical fixture matrix passes dual interop (`make interop`), and
@@ -16,11 +16,17 @@ images publish to GHCR. Remaining work is listed under [Open TODOs](#open-todos)
 
 | Image | Registry |
 | --- | --- |
-| Native Snap7 server | `ghcr.io/otfabric/snap7-interop-native` |
-| Pure-Python server | `ghcr.io/otfabric/snap7-interop-python` |
+| Native Snap7 server | `ghcr.io/otfabric/s7comm-interop-native` |
+| Pure-Python server | `ghcr.io/otfabric/s7comm-interop-python` |
 
-Releases up to v0.2.0 were published as `ghcr.io/otfabric/snap-interop-native`
-and `ghcr.io/otfabric/snap-interop-python`; those tags stay available.
+The harness had two earlier names. An image keeps the name it was published
+under, and every old tag and digest stays available:
+
+| Releases | Images |
+| --- | --- |
+| from v0.10.0 | `ghcr.io/otfabric/s7comm-interop-native`, `-python`, and our own stack as `-otfabric` |
+| v0.3.0 to v0.9.2 | `ghcr.io/otfabric/snap7-interop-native`, `-python`, `-otfabric` |
+| v0.1.0 and v0.2.0 | `ghcr.io/otfabric/snap-interop-native`, `-python` |
 
 This repository stays client-neutral: nothing outside `own/go-s7comm/` depends on `go-s7comm` (CI checks it). See [Our own stack](#our-own-stack).
 
@@ -113,8 +119,8 @@ Potential follow-ups (not blockers for current GHCR consumption):
 | Timers / counters memory areas | Characterize both adapters, then extend schema + fixtures |
 | Identify / SZL / CPU state / diagnostics | Characterize both adapters before freezing expectations |
 | Block upload / download | Outside current memory interop contract |
-| Native Snap7 crash on multi-item jobs in read-only mode | Characterised in [COMPATIBILITY.md](docs/COMPATIBILITY.md#characterisation-of-the-schema-11-operations); reported as [SCADACS/snap7#27](https://github.com/SCADACS/snap7/issues/27), tracked in [#46](https://github.com/otfabric/snap7-interop/issues/46) |
-| Real-CPU read-only write capture | Recorded for an S7-1200 (CPU 1214C, V4.2: item `0x03`, [COMPATIBILITY.md](docs/COMPATIBILITY.md#write-to-a-read-only-area-0x03-and-0x0a)); an S7-300 or S7-1500 is still open ([#19](https://github.com/otfabric/snap7-interop/issues/19)) |
+| Native Snap7 crash on multi-item jobs in read-only mode | Characterised in [COMPATIBILITY.md](docs/COMPATIBILITY.md#characterisation-of-the-schema-11-operations); reported as [SCADACS/snap7#27](https://github.com/SCADACS/snap7/issues/27), tracked in [#46](https://github.com/otfabric/s7comm-interop/issues/46) |
+| Real-CPU read-only write capture | Recorded for an S7-1200 (CPU 1214C, V4.2: item `0x03`, [COMPATIBILITY.md](docs/COMPATIBILITY.md#write-to-a-read-only-area-0x03-and-0x0a)); an S7-300 or S7-1500 is still open ([#19](https://github.com/otfabric/s7comm-interop/issues/19)) |
 | Optimized S7-1200/1500 DB addressing | Out of v1 scope until characterized |
 
 When closing a TODO, update this table and any related fixture/docs.
@@ -129,8 +135,8 @@ source fixture (fixtures/canonical/*.json)
        ├── JSON Schema + semantic validation
        └── canonical compilation → fixtures/compiled/*.compiled.json
                 │
-                ├── ghcr.io/otfabric/snap7-interop-native
-                └── ghcr.io/otfabric/snap7-interop-python
+                ├── ghcr.io/otfabric/s7comm-interop-native
+                └── ghcr.io/otfabric/s7comm-interop-python
                          │
                          └── black-box probe / make interop reports
 ```
@@ -155,15 +161,15 @@ Tags are immutable (no floating `latest`): `v<version>` and `<version>` from
 `versions.yaml` (`interop_version`, currently `0.6.1`). Changelog: [RELEASE.md](RELEASE.md).
 
 ```bash
-docker pull ghcr.io/otfabric/snap7-interop-native:v0.6.1
-docker pull ghcr.io/otfabric/snap7-interop-python:v0.6.1
+docker pull ghcr.io/otfabric/s7comm-interop-native:v0.10.0
+docker pull ghcr.io/otfabric/s7comm-interop-python:v0.10.0
 
 docker run --rm -p 1102:102 --read-only \
   --tmpfs /tmp --tmpfs /run/snap-interop:uid=10001,gid=10001,mode=0755 \
   --cap-drop ALL --cap-add NET_BIND_SERVICE \
   -v "$PWD/fixtures/compiled:/fixtures:ro" \
   -e SNAP_INTEROP_FIXTURE=/fixtures/basic-db.compiled.json \
-  ghcr.io/otfabric/snap7-interop-native:v0.6.1
+  ghcr.io/otfabric/s7comm-interop-native:v0.10.0
 ```
 
 Publish multi-arch images (requires `docker login ghcr.io` with `write:packages`;
@@ -177,19 +183,19 @@ make publish
 Prefer digest pins in go-s7comm CI:
 
 ```bash
-docker buildx imagetools inspect ghcr.io/otfabric/snap7-interop-native:v0.6.1
+docker buildx imagetools inspect ghcr.io/otfabric/s7comm-interop-native:v0.10.0
 ```
 
 ## Our own stack
 
-`ghcr.io/otfabric/snap7-interop-otfabric` is OT Fabric's own S7 server, the `server` package of [go-s7comm](https://github.com/otfabric/go-s7comm), behind the same container contract (adapter name `otfabric`), so you can test an S7 client against our stack with the same fixtures and commands as the references:
+`ghcr.io/otfabric/s7comm-interop-otfabric` is OT Fabric's own S7 server, the `server` package of [go-s7comm](https://github.com/otfabric/go-s7comm), behind the same container contract (adapter name `otfabric`), so you can test an S7 client against our stack with the same fixtures and commands as the references:
 
 ```bash
 docker run --rm -p 3102:102 --read-only \
   --tmpfs /tmp --tmpfs /run/snap-interop:uid=10001,gid=10001,mode=0755 \
   --cap-drop ALL --cap-add NET_BIND_SERVICE \
   -e SNAP_INTEROP_FIXTURE=/fixtures/basic-db.compiled.json \
-  ghcr.io/otfabric/snap7-interop-otfabric:latest
+  ghcr.io/otfabric/s7comm-interop-otfabric:latest
 ```
 
 It is **not an independent implementation** and not part of a harness release. The manual workflow **Own stack (go-s7comm)** builds it from the latest go-s7comm release, runs the smoke test and every fixture against the reference images of the latest harness release, scans it with the release gate (fixable CRITICAL and HIGH), and publishes `:<go-s7comm version>` and `:latest` from `main`. It answers a write to a read-only area with the Siemens code `0x03` where the references send `0x0A` (an intentional, classified difference). Details: [own/go-s7comm/README.md](own/go-s7comm/README.md).
@@ -240,8 +246,8 @@ make publish            # multi-arch push to GHCR (publish-arch, publish-manifes
 release with `VERSION=vX.Y.Z`:
 
 ```bash
-VERSION=v0.6.1 scripts/smoke.sh native
-VERSION=v0.6.1 ADAPTER_IMAGE_otfabric=ghcr.io/otfabric/snap7-interop-otfabric:latest scripts/interop.sh native otfabric
+VERSION=v0.10.0 scripts/smoke.sh native
+VERSION=v0.10.0 ADAPTER_IMAGE_otfabric=ghcr.io/otfabric/s7comm-interop-otfabric:latest scripts/interop.sh native otfabric
 ```
 
 The daily Upstream workflow (`.github/workflows/upstream.yml`) compares the pins with
@@ -258,14 +264,14 @@ BUILD_PLATFORM=linux/arm64 make smoke interop
 
 | Owns | Component |
 | --- | --- |
-| `snap7-interop` | Images, fixtures, compiler, dual-server equivalence |
-| `go-s7comm` | Client API assertions, client CI matrix, digest pins; its manual Self-interop check runs its client against `snap7-interop-otfabric:latest` |
+| `s7comm-interop` | Images, fixtures, compiler, dual-server equivalence |
+| `go-s7comm` | Client API assertions, client CI matrix, digest pins; its manual Self-interop check runs its client against `s7comm-interop-otfabric:latest` |
 
 ```text
 go-s7comm CI
-├── pull ghcr.io/otfabric/snap7-interop-native@sha256:…
+├── pull ghcr.io/otfabric/s7comm-interop-native@sha256:…
 ├── run client tests
-├── pull ghcr.io/otfabric/snap7-interop-python@sha256:…
+├── pull ghcr.io/otfabric/s7comm-interop-python@sha256:…
 ├── run identical client tests
 └── retain logs / fixture reports on failure
 ```
@@ -273,7 +279,7 @@ go-s7comm CI
 ## Repository layout
 
 ```text
-snap7-interop/
+s7comm-interop/
 ├── README.md / REQUIREMENTS.md / RELEASE.md / SECURITY.md / THIRD_PARTY_NOTICES.md / CONTRIBUTING.md
 ├── Makefile / compose.yaml / versions.yaml / licenses/
 ├── adapters/{native,python}/    # the reference servers, one image each

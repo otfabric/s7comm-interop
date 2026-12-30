@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 
-// Command snap7-interop-otfabric serves a compiled snap7-interop fixture
+// Command s7comm-interop-otfabric serves a compiled s7comm-interop fixture
 // with OT Fabric's go-s7comm server, behind the same container contract as
 // the native and python servers (docs/CONTAINER_CONTRACT.md). It is not an
 // independent implementation: see README.md.
@@ -76,7 +76,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, out io.
 			_ = json.NewEncoder(out).Encode(self())
 			return exitOK
 		default:
-			fmt.Fprintf(out, "usage: snap7-interop-otfabric [version]\n")
+			fmt.Fprintf(out, "usage: s7comm-interop-otfabric [version]\n")
 			return exitConfig
 		}
 	}

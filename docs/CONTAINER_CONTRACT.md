@@ -1,6 +1,6 @@
 # Container contract
 
-Contract version **1.1** (`contract_version` in [versions.yaml](../versions.yaml)). It records what the server images do today: the independent references `ghcr.io/otfabric/snap7-interop-native` (Snap7 C++ server) and `ghcr.io/otfabric/snap7-interop-python` (python-snap7 server), and our own `ghcr.io/otfabric/snap7-interop-otfabric` (go-s7comm server, see [Our own stack](#our-own-stack-otfabric)). Unlike the other `*-interop` harnesses these images are servers only: there is no `client <op>` or `print-capabilities` command, and clients are the systems under test or `tooling/interop-probe`.
+Contract version **1.1** (`contract_version` in [versions.yaml](../versions.yaml)). It records what the server images do today: the independent references `ghcr.io/otfabric/s7comm-interop-native` (Snap7 C++ server) and `ghcr.io/otfabric/s7comm-interop-python` (python-snap7 server), and our own `ghcr.io/otfabric/s7comm-interop-otfabric` (go-s7comm server, see [Our own stack](#our-own-stack-otfabric)). Unlike the other `*-interop` harnesses these images are servers only: there is no `client <op>` or `print-capabilities` command, and clients are the systems under test or `tooling/interop-probe`.
 
 ## Environment
 
@@ -42,7 +42,7 @@ Fixtures follow [`fixtures/schema/fixture.schema.json`](../fixtures/schema/fixtu
 
 ## Our own stack (otfabric)
 
-`ghcr.io/otfabric/snap7-interop-otfabric` runs OT Fabric's go-s7comm `server` package behind this contract, so S7 clients can test against our stack the way they test against the references. Adapter name `otfabric`. It is **not an independent implementation** of S7comm: results against it are never evidence for go-s7comm, and it is not part of a harness release ([own/go-s7comm/README.md](../own/go-s7comm/README.md)).
+`ghcr.io/otfabric/s7comm-interop-otfabric` runs OT Fabric's go-s7comm `server` package behind this contract, so S7 clients can test against our stack the way they test against the references. Adapter name `otfabric`. It is **not an independent implementation** of S7comm: results against it are never evidence for go-s7comm, and it is not part of a harness release ([own/go-s7comm/README.md](../own/go-s7comm/README.md)).
 
 Added in 1.1, for this image only (the references are unchanged):
 

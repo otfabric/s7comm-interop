@@ -1,7 +1,7 @@
 [project]
 name = "snap7-interop-server"
 version = "0.1.0"
-description = "Pure-Python snap7-interop S7 server adapter"
+description = "Pure-Python s7comm-interop S7 server adapter"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
@@ -9,7 +9,7 @@ dependencies = [
 ]
 
 [project.scripts]
-snap7-interop-python = "snap7_interop_server.main:main"
+s7comm-interop-python = "snap7_interop_server.main:main"
 
 [build-system]
 requires = ["setuptools>=68"]

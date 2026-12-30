@@ -46,7 +46,7 @@ distro are reported for awareness but do not block. Accepted exceptions for
 expiry, and rationale.
 
 Release images use no floating tag (`latest`); their release tags and digests
-are immutable. OT Fabric's own image, `ghcr.io/otfabric/snap7-interop-otfabric`,
+are immutable. OT Fabric's own image, `ghcr.io/otfabric/s7comm-interop-otfabric`,
 is not part of a release: the Own stack workflow publishes it as
 `:<go-s7comm version>` and `:latest`, and a rebuild replaces both tags
 ([own/go-s7comm/README.md](own/go-s7comm/README.md)). Pin it by digest.

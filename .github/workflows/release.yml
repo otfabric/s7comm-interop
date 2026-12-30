@@ -32,8 +32,8 @@ permissions:
 env:
   GOWORK: "off"
   REGISTRY: ghcr.io
-  NATIVE_IMAGE: ghcr.io/otfabric/snap7-interop-native
-  PYTHON_IMAGE: ghcr.io/otfabric/snap7-interop-python
+  NATIVE_IMAGE: ghcr.io/otfabric/s7comm-interop-native
+  PYTHON_IMAGE: ghcr.io/otfabric/s7comm-interop-python
 
 # Each image is built on a runner of its own architecture (no QEMU), in
 # parallel, and pushed by digest. The merge job joins the two digests of an
@@ -159,12 +159,12 @@ jobs:
           load: true
           provenance: false
           sbom: false
-          tags: snap7-interop-${{ matrix.image }}:release-scan
+          tags: s7comm-interop-${{ matrix.image }}:release-scan
 
       - name: Scan (fixable CRITICAL,HIGH block release)
         uses: aquasecurity/trivy-action@v0.36.0
         with:
-          image-ref: snap7-interop-${{ matrix.image }}:release-scan
+          image-ref: s7comm-interop-${{ matrix.image }}:release-scan
           severity: CRITICAL,HIGH
           ignore-unfixed: true
           exit-code: "1"

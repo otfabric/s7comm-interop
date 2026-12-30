@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/otfabric/snap7-interop/internal/fixture"
+	"github.com/otfabric/s7comm-interop/internal/fixture"
 )
 
 func main() {
@@ -35,7 +35,7 @@ func run(args []string) int {
 }
 
 func usage() {
-	fmt.Fprintf(os.Stderr, `fixturectl — snap7-interop fixture tooling
+	fmt.Fprintf(os.Stderr, `fixturectl — s7comm-interop fixture tooling
 
 Usage:
   fixturectl validate [--schema PATH] [--json] FILE [FILE...]

@@ -1,8 +1,10 @@
-# snap7-interop Releases
+# s7comm-interop Releases
+
+The repository was `snap7-interop` from v0.3.0 to v0.9.2 and `snap-interop` before that. The notes of those releases keep the names they were written with.
 
 ## How a release is made
 
-1. Rename **Unreleased** below to `## vX.Y.Z` (with `**Date:**` and `**Previous release:**`), and set `snap7_interop` in `versions.yaml` to the same version, in one change. `make lint` (and so `make ci` and CI) fails when RELEASE.md has no notes for `snap7_interop`.
+1. Rename **Unreleased** below to `## vX.Y.Z` (with `**Date:**` and `**Previous release:**`), and set `interop_version` in `versions.yaml` to the same version, in one change. `make lint` (and so `make ci` and CI) fails when RELEASE.md has no notes for `interop_version`.
 2. `make ci` on the commit to release.
 3. Run the `Release` workflow on `main` from the Actions tab and pick the bump (`patch` by default, `minor` or `major`) that gives `vX.Y.Z`, or push the tag `vX.Y.Z` yourself. The release workflow checks the notes of the tag first, then runs `make ci`, builds each image on a native amd64 and arm64 runner, scans it, pushes it by digest, joins the two digests into one signed multi-arch manifest list under `vX.Y.Z` and `X.Y.Z`, and creates the GitHub release with `manifest.json` (`scripts/release-manifest.py`), `images.txt`, `versions.yaml`, `THIRD_PARTY_NOTICES.md`, a source SBOM and `SHA256SUMS`.
 4. Consumers pin the digests from the release body, `manifest.json` or `images.txt`.
@@ -15,6 +17,39 @@ one section per version, newest first, each ending with a `---` line, and no
 `---` line inside a section.
 
 Tags are immutable. A fix is a new version.
+
+---
+
+## v0.10.0
+
+**Status:** draft
+**Previous release:** v0.9.2
+
+### Summary
+
+The harness is named after the protocol family it tests, `s7comm-interop`, and no longer after one of its references. Snap7 stays what it was: the engine of the adapter `native`. The servers, the fixtures, the container contract and the pins are those of v0.9.2.
+
+### Breaking changes
+
+- **Images**: published as `ghcr.io/otfabric/s7comm-interop-native` and `ghcr.io/otfabric/s7comm-interop-python`; our own stack as `ghcr.io/otfabric/s7comm-interop-otfabric`. Every tag and digest under `snap7-interop-*` (v0.3.0 to v0.9.2) and `snap-interop-*` (v0.1.0, v0.2.0) stays available. Nothing new is pushed there, and `snap7-interop-otfabric:latest` stays at go-s7comm v0.27.0.
+- **Server binaries**: `s7comm-interop-native`, `s7comm-interop-python`, `s7comm-interop-otfabric`. The images keep their entrypoints, so a `docker run` needs only the new image name.
+- **Results**: `repository` in `results.json` is `otfabric/s7comm-interop`.
+- **Go module**: `github.com/otfabric/s7comm-interop`. It holds only internal packages and tooling, so no importer is affected.
+
+### Unchanged
+
+- The container contract 1.1: the `SNAP_INTEROP_*` environment variables, the `/run/snap-interop` state directory, ports, log events and exit codes.
+- The adapter names `native`, `python` and `otfabric`, and the result IDs `fixture.<id>`, so results can be compared with those of earlier releases case by case.
+- The compiled fixtures, byte for byte, with their format string `snap-interop-compiled-fixture`. Vendored copies stay valid.
+- The Python package `snap7_interop_server`: it is the adapter for python-snap7.
+
+### Migration
+
+Replace the image name and pin the digest of this release. A pin on an old image keeps working, so there is no date by which to change it.
+
+### Documentation
+
+- `docs/CAPABILITIES.md` names the two suites of the family, classic S7comm and S7commPlus. Only the first exists.
 
 ---
 

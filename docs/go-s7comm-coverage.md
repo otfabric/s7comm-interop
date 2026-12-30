@@ -4,7 +4,7 @@ Target client API:
 [`otfabric/go-s7comm` API.md](https://github.com/otfabric/go-s7comm/blob/main/API.md)
 (branch `main`).
 
-This maps public client primitives to `snap7-interop` fixtures. Fixtures gate
+This maps public client primitives to `s7comm-interop` fixtures. Fixtures gate
 black-box behavior of the two servers. Wiring pinned GHCR images into
 `go-s7comm` CI is listed under [README open TODOs](../README.md#open-todos).
 

@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/otfabric/snap7-interop/internal/fixture"
+	"github.com/otfabric/s7comm-interop/internal/fixture"
 )
 
 const areaTail = `"access":"read-write"`
