@@ -92,7 +92,7 @@ To test a server of your own, point a client at it:
 
 ```bash
 docker run --rm --cap-drop ALL --add-host host.docker.internal:host-gateway \
-  ghcr.io/otfabric/s7comm-interop-native:0.10.0 client identity --host host.docker.internal --port 1102
+  ghcr.io/otfabric/s7comm-interop-native:0.11.0 client identity --host host.docker.internal --port 1102
 ```
 
 Reports land under `reports/<fixture-id>/` (`report.json`, `report.md`, `junit.xml`).
@@ -175,15 +175,15 @@ Tags are immutable (no floating `latest`): `v<version>` and `<version>` from
 `versions.yaml` (`interop_version`, currently `0.6.1`). Changelog: [RELEASE.md](RELEASE.md).
 
 ```bash
-docker pull ghcr.io/otfabric/s7comm-interop-native:v0.10.0
-docker pull ghcr.io/otfabric/s7comm-interop-python:v0.10.0
+docker pull ghcr.io/otfabric/s7comm-interop-native:v0.11.0
+docker pull ghcr.io/otfabric/s7comm-interop-python:v0.11.0
 
 docker run --rm -p 1102:102 --read-only \
   --tmpfs /tmp --tmpfs /run/snap-interop:uid=10001,gid=10001,mode=0755 \
   --cap-drop ALL --cap-add NET_BIND_SERVICE \
   -v "$PWD/fixtures/compiled:/fixtures:ro" \
   -e SNAP_INTEROP_FIXTURE=/fixtures/basic-db.compiled.json \
-  ghcr.io/otfabric/s7comm-interop-native:v0.10.0
+  ghcr.io/otfabric/s7comm-interop-native:v0.11.0
 ```
 
 Publish multi-arch images (requires `docker login ghcr.io` with `write:packages`;
@@ -197,7 +197,7 @@ make publish
 Prefer digest pins in go-s7comm CI:
 
 ```bash
-docker buildx imagetools inspect ghcr.io/otfabric/s7comm-interop-native:v0.10.0
+docker buildx imagetools inspect ghcr.io/otfabric/s7comm-interop-native:v0.11.0
 ```
 
 ## Our own stack
@@ -262,8 +262,8 @@ make publish            # multi-arch push to GHCR (publish-arch, publish-manifes
 release with `VERSION=vX.Y.Z`:
 
 ```bash
-VERSION=v0.10.0 scripts/smoke.sh native
-VERSION=v0.10.0 ADAPTER_IMAGE_otfabric=ghcr.io/otfabric/s7comm-interop-otfabric:latest scripts/interop.sh native otfabric
+VERSION=v0.11.0 scripts/smoke.sh native
+VERSION=v0.11.0 ADAPTER_IMAGE_otfabric=ghcr.io/otfabric/s7comm-interop-otfabric:latest scripts/interop.sh native otfabric
 ```
 
 The daily Upstream workflow (`.github/workflows/upstream.yml`) compares the pins with

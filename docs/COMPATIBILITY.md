@@ -43,7 +43,7 @@ by `make interop`. The canonical matrix (22 fixtures) passes on pinned
 
 | Topic | Finding | Impact |
 | --- | --- | --- |
-| Pinned release | `python-snap7==3.9.0` | `adapters/python/requirements.txt` |
+| Pinned release | `python-snap7==3.9.1` | `adapters/python/requirements.txt` |
 | Server API | `InteropServer` subclass of `snap7.server.Server` | Aligns OOR / bit / RO with native Snap7 |
 | Native library | Absent from wheel; build/test assert no `libsnap7` | Release-blocking if violated |
 | Access policy | Stock `register_area(read_only=True)` (since 3.6.0) refuses with item `0x03`; the adapter does not use it and refuses with `0x0A` | Matches native ResourceLess surface |
@@ -199,7 +199,7 @@ semantic difference, not a bug on either side.
 | Siemens, STEP 7 V20, [Use of FETCH/WRITE (S7-300, S7-400)](https://docs.tia.siemens.cloud/r/en-us/v20/editing-devices-and-networks/configure-networks/communication-via-connections/connection-types-s7-300-s7-400-s7-1500/fetch/write-mode-s7-300-s7-400/use-of-fetch/write-s7-300-s7-400), diagnostic-buffer codes | Object access is not allowed | Invalid address (syntax ID, range, type, bit number) | The object does not exist, or the range limit was exceeded |
 | Wireshark [packet-s7comm.c](https://github.com/wireshark/wireshark/blob/master/epan/dissectors/packet-s7comm.c), item return values | Accessing the object not allowed | Invalid address | Object does not exist |
 | Apache PLC4X S7 model, [DataTransportErrorCode](https://github.com/apache/plc4x/blob/develop/plc4go/protocols/s7/readwrite/model/DataTransportErrorCode.go) | `ACCESS_DENIED` | `INVALID_ADDRESS` | `NOT_FOUND` |
-| python-snap7 3.9.0 (the python adapter's pin) `S7_RETURN_CODES` (client) | Accessing the object not allowed | Invalid address | Object does not exist |
+| python-snap7 3.9.1 (the python adapter's pin) `S7_RETURN_CODES` (client) | Accessing the object not allowed | Invalid address | Object does not exist |
 | Snap7 (SCADACS f6ff903) `s7_types.h` | not defined | `Code7AddressOutOfRange` | `Code7ResItemNotAvailable` |
 | Recorded: CPU 1214C DC/DC/DC (S7-1200, firmware V4.2), DB write-protected, PUT/GET on ([capture](https://github.com/gijzelaerr/python-snap7/issues/976#issuecomment-6800464989)) | sent for a write to the write-protected DB | | |
 

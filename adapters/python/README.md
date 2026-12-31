@@ -1,6 +1,6 @@
 # s7comm-interop Python adapter
 
-Pure-Python S7 server and client adapter built on pinned `python-snap7==3.9.0`.
+Pure-Python S7 server and client adapter built on pinned `python-snap7==3.9.1`.
 
 Published image: `ghcr.io/otfabric/s7comm-interop-python`.
 
