@@ -94,7 +94,7 @@ The capability tokens and which adapter has them: [CAPABILITIES.md](CAPABILITIES
 | Distinct `write-protected` (item `0x03`) | ResourceLess callback fails as not-available (`0x0A`) | Matches native with `0x0A` | Fixture `read-only-reject` expects `address-out-of-range`; follow-up read proves bytes unchanged. Our own `otfabric` image (not a reference) sends `0x03`, reported as `write-protected`: an intentional difference, listed in `tests/known-differences.tsv` ([below](#write-to-a-read-only-area-0x03-and-0x0a)) |
 | Identify / SZL / CPU state | Its own fixed values | Its own fixed values | Not in the fixtures: the values are made up. The clients are compared on them ([below](#engineering-operations)) |
 | Timers / counters | Deferred | Deferred | Not in schema v1 until characterized |
-| Block list | Answered | Answered, identical | Fixture `block-list`. The `otfabric` image refuses user data (`0x8104`): `unsupported`, listed in `tests/known-differences.tsv` |
+| Block list | Answered | Answered, identical | Fixture `block-list`. The `otfabric` images of go-s7comm up to v0.30.0 refuse it (`0x8104`): their adapter gave the server no blocks |
 
 ## Characterisation of the schema 1.1 operations
 
@@ -116,7 +116,7 @@ both references agree on; the rest is recorded here.
 | Writes with WORD and DWORD (`0x04`), INT (`0x05`), REAL (`0x07`, length in bytes) | accepted | accepted | accepted |
 | Setup Communication asking for 480, 960, 2000 | 480 | 480 | 480 |
 | Write of 452 bytes, read of 462 bytes (a full 480-byte PDU) | accepted | accepted | accepted |
-| Block list | DB count, other types 0 | identical | `0x8104` (known difference) |
+| Block list | DB count, other types 0 | identical | the same; `0x8104` in the images up to v0.30.0 |
 
 The data transport size of a read answer differs (native: `0x09` for CHAR,
 `0x05` for INT and DINT, `0x07` for REAL; python: `0x04`); the probe decodes
