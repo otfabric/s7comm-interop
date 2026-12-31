@@ -119,7 +119,7 @@ if grep -Eq 'revision: "30f37da3114024a71ba93f7fd855c680b97a406f"' versions.yaml
 else
   fail "native_snap7.revision must remain the pinned immutable SHA"
 fi
-if grep -Eq 'version: "3.9.0"' versions.yaml; then
+if grep -Eq 'version: "3.9.1"' versions.yaml; then
   ok "python_snap7 version pinned"
 else
   fail "python_snap7.version must remain the pinned release"

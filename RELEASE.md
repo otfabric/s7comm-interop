@@ -32,7 +32,18 @@ access settings: do not repeat the run for it.
 
 ---
 
-## Unreleased
+## v0.11.0
+
+**Date:** 2026-12-31
+**Previous release:** v0.10.0
+
+### Summary
+
+python-snap7 3.9.1, and our own image tells a client its data blocks. The contract, the fixtures and Snap7 are those of v0.10.0.
+
+### Changed
+
+- **python-snap7 3.9.1** (was 3.9.0). What changed is its client: it joins an S7 PDU that a server splits, matches each reply to its request, and refuses a list that is too long where it cut it off before. Its server is the same.
 
 ### Fixed
 
