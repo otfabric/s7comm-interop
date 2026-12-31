@@ -43,7 +43,6 @@ recorded with a waiver in `results.json`.
 |---|---|---|---|---|
 | `read-only-reject` | 1 (write to a read-only DB) | `write-protected` (item code `0x03`) | `address-out-of-range` (`0x0A`) | Intentional: go-s7comm uses the Siemens code, "object access is not allowed"; the references' `0x0A` comes from Snap7's ResourceLess callback ([COMPATIBILITY.md](../../docs/COMPATIBILITY.md#write-to-a-read-only-area-0x03-and-0x0a)) |
 | `multi-item-read-only` | 0, items 1 and 2 (writes to a read-only DB) | `write-protected` (`0x03`) | `address-out-of-range` (`0x0A`) | Intentional, as above |
-| `block-list` | 0 | unsupported | a list | go-s7comm's server lists blocks since v0.28.0, but this adapter does not give it any yet |
 
 ## Local use
 
@@ -60,8 +59,8 @@ make -f own/go-s7comm/Makefile image smoke interop
 Last run, 2026-12-31, the Own stack workflow
 ([run 52980176587](https://github.com/otfabric/s7comm-interop/actions/runs/52980176587)),
 go-s7comm v0.30.0 against the v0.10.0 references, on amd64 and arm64: smoke
-passed; against each reference 19 pass, 3 known differences (the table above),
-0 fail. Published as `s7comm-interop-otfabric:v0.30.0`,
+passed; against each reference 19 pass, 3 known differences (the table above,
+and `block-list`: that image did not give its blocks to the server), 0 fail. Published as `s7comm-interop-otfabric:v0.30.0`,
 `sha256:63f07ee3222d768e8ef5a17751f90fa76b99d15381af7c653f37550b14b89d7d`
 (`:latest` follows the newest run). There is no image for v0.29.0. Images up to v0.27.0 keep the earlier name,
 `snap7-interop-otfabric`.

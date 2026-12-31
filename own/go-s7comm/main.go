@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net"
 	"os"
 	"os/signal"
@@ -23,6 +24,7 @@ import (
 	"time"
 
 	"github.com/otfabric/go-s7comm/server"
+	"github.com/otfabric/go-s7comm/wire"
 )
 
 // Set at build time (-ldflags -X).
@@ -242,11 +244,18 @@ var areaTypes = map[string]server.Area{
 	"outputs": server.AreaOutputs,
 }
 
+// What a block info record says of a data block, as recorded S7-300 CPUs answer it.
+const (
+	languageDB = 0x05
+	subBlockDB = 0x0A
+)
+
 func newServer(fx *compiledFixture) (*server.Server, error) {
 	srv, err := server.New(server.Config{MaxPDUSize: fx.Server.PDUSize})
 	if err != nil {
 		return nil, err
 	}
+	var blocks []server.Block
 	for i, a := range fx.Areas {
 		area, ok := areaTypes[a.Type]
 		if !ok {
@@ -255,12 +264,22 @@ func newServer(fx *compiledFixture) (*server.Server, error) {
 		opts := server.AreaOptions{ReadOnly: a.Access == "read-only"}
 		if area == server.AreaDB {
 			err = srv.RegisterDB(a.Number, a.data, opts)
+			// A client can ask for the blocks and for the length of each. The field for it
+			// ends at 65,535 bytes: a larger area is served and not listed.
+			if err == nil && a.Size <= math.MaxUint16 {
+				var info []byte
+				info, err = wire.EncodeBlockInfoRecord(wire.BlockInfoData{Language: languageDB, SubBlockType: subBlockDB, Number: a.Number, MC7Size: a.Size})
+				blocks = append(blocks, server.Block{Type: wire.BlockTypeDB, Number: a.Number, Info: info})
+			}
 		} else {
 			err = srv.RegisterArea(area, a.data, opts)
 		}
 		if err != nil {
 			return nil, fmt.Errorf("area %d: %w", i, err)
 		}
+	}
+	if err := srv.SetBlocks(blocks); err != nil {
+		return nil, err
 	}
 	return srv, nil
 }

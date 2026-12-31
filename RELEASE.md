@@ -32,6 +32,14 @@ access settings: do not repeat the run for it.
 
 ---
 
+## Unreleased
+
+### Fixed
+
+- **Our own image (`s7comm-interop-otfabric`) tells a client its data blocks and their lengths.** go-s7comm's server can do that since v0.28.0, but the adapter gave it no blocks. So writes with generated code were refused, as they have to be when a controller does not tell the length, and go-s7comm's Self-interop failed for them. `block-list` is no known difference any more. The published images stay as they are: the image of the next go-s7comm release has it.
+
+---
+
 ## v0.10.0
 
 **Date:** 2026-12-30

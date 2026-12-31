@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/otfabric/go-s7comm/client"
+	"github.com/otfabric/go-s7comm/model"
 )
 
 // syncBuffer is a log sink safe for the server goroutine and the test.
@@ -187,6 +188,14 @@ func TestServesTheFixture(t *testing.T) {
 	}
 	if err := c.WriteDB(ctx, 2, 0, []byte{0}); err == nil {
 		t.Error("write to read-only DB2 accepted")
+	}
+	// The blocks and the length of each: generated code writes only after it.
+	list, err := c.ListBlocks(ctx, model.BlockDB)
+	if err != nil || len(list) == 0 {
+		t.Errorf("blocks %v, %v", list, err)
+	}
+	if info, err := c.GetBlockInfo(ctx, model.BlockDB, 1); err != nil || info.MC7Size != len(res.Data) {
+		t.Errorf("DB1: %+v, %v", info, err)
 	}
 	_ = c.Close()
 
