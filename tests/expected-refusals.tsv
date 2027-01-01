@@ -1,0 +1,27 @@
+# Where every client is right to see no success in an engineering operation
+# (tests/client-operations.tsv), for scripts/client-results.py.
+#
+# The clients are judged against each other, so a service that a server loses would
+# look like agreement: all of them see the same refusal. A run fails on an outcome
+# other than success that all clients see and that is not here, and on one that is
+# here and is a success now. What one client sees and another does not is in
+# tests/known-client-differences.tsv.
+#
+# Columns, separated by tabs:
+#   1  operation: an ID of tests/client-operations.tsv
+#   2  server. "*" stands for every adapter
+#   3  the outcome that all clients see
+#   4  why
+szl-missing	*	refused	The SZL does not exist
+block-info-missing	native	protocol-failure	The block does not exist. Snap7's server does not set the S7 header of this answer (davenardella/snap7#49), which only its own client accepts
+block-info-missing	python	refused	The block does not exist
+block-info-missing	java	refused	The block does not exist
+block-info-missing	otfabric	refused	The block does not exist
+block-list-fb	native	refused	The type has no blocks. Snap7's server refuses the list then
+block-list-fb	java	refused	The type has no blocks. s7comm-java-server refuses the list then, which its own client reads as an empty list
+block-list-fb	otfabric	refused	The type has no blocks. Our server refuses the list then
+identity	otfabric	refused	Our server does not serve SZL
+state	otfabric	refused	Our server does not serve SZL
+protection	otfabric	refused	Our server does not serve SZL
+szl-0011	otfabric	refused	Our server does not serve SZL
+szl-0232-0004	otfabric	refused	Our server does not serve SZL

@@ -10,7 +10,7 @@ Added in 1.2, for the references. The otfabric image has `version` only.
 |---|---|
 | (none) | Serves a fixture: the rest of this document, unchanged since 1.0 |
 | `version` | Prints what the image is: `name`, `adapterVersion`, `upstream`, `upstreamVersion`, `upstreamRevision` (Snap7), `independentEngine` |
-| `print-capabilities` | Prints its roles, its capability tokens per role and its client operations ([capabilities-v1](../schemas/capabilities-v1.schema.json)) |
+| `print-capabilities` | Prints its roles, its capability tokens per role and its client operations ([capabilities-v1](../schemas/capabilities-v1.schema.json)). [tests/capabilities.tsv](../tests/capabilities.tsv) has the same tokens |
 | `client <operation> --host HOST [options]` | Runs one operation of the implementation's own client and prints one document ([client-result-v1](../schemas/client-result-v1.schema.json)) |
 
 A client needs no capability: run it with `--cap-drop ALL`, and `--security-opt no-new-privileges` if you like. Only a server uses one ([Privileges](#privileges)).

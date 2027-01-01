@@ -1,0 +1,18 @@
+# Cases of scripts/plus-interop.sh: one per fixture of fixtures/s7commplus, in run order.
+#
+# Columns, separated by tabs:
+#   1  fixture  ID of fixtures/s7commplus/<id>.json
+#   2  requires the fixture's capability tokens (docs/CAPABILITIES.md), as in the fixture
+#   3  what it checks
+#
+# make validate checks that this list and fixtures/s7commplus/ name the same
+# fixtures with the same capability tokens: a fixture does not disappear unnoticed.
+access-refused	plus.session,plus.access-level	Access level 4, a client without a password
+areas	plus.session,plus.browse,plus.read,plus.areas	Tags in markers, inputs and outputs
+other-blocks	plus.session,plus.block-list,plus.other-blocks	Blocks that are no data blocks: a list leaves them out
+recorded-structures	plus.session,plus.read,plus.recorded-types	The recorded types of a CPU, replayed
+scalars	plus.session,plus.browse,plus.read	Every type that both references can declare
+session	plus.session,plus.access-level,plus.block-list,plus.read	Device, certificate, access level, blocks, reads, a new connection, several clients, a wrong certificate
+structures	plus.session,plus.browse,plus.read,plus.structures	Arrays and structures in structures
+text-arrays	plus.session,plus.browse,plus.read,plus.structures	An array of texts
+type-by-number	plus.session,plus.block-list,plus.read	One type asked for by its number

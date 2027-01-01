@@ -20,17 +20,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 STATE = Path(os.environ.get("FAKE_STATE", "."))
 PIN = "ab" * 32
-SHARED = ["plus.access-level", "plus.block-list", "plus.browse", "plus.read", "plus.session"]
-DECLARED = ["plus.access-refused", "plus.areas", "plus.structures"]
-CAPABILITIES = {
-    "java": {"server": SHARED + DECLARED, "client": SHARED + DECLARED + ["operation.multi-item"]},
-    "plus-python": {"server": SHARED + ["plus.other-blocks", "plus.recorded-types", "plus.type-by-number"],
-                    "client": SHARED + DECLARED + ["plus.type-by-number"]},
-    "python": {"server": [], "client": ["area.db", "area.inputs", "area.markers", "area.outputs", "operation.bit",
-                                        "operation.multi-item-read", "operation.read"]}}
 BREAKS = ("server-value", "server-firmware", "server-dies", "server-token", "server-silent", "client-ignores-pin",
           "client-unsupported", "client-token-and-unsupported", "client-value", "client-tls", "client-operation",
-          "client-steps", "client-can-do-more", "client-declares-all")
+          "client-steps", "client-can-do-more", "client-declares-all", "client-forgets-token", "no-capabilities")
 
 
 def broken(adapter, what):
@@ -49,10 +41,16 @@ def adapter_of(argv):
 
 
 def capabilities(adapter):
-    doc = {role: list(tokens) for role, tokens in CAPABILITIES[adapter].items()}
+    """The tokens of tests/capabilities.tsv, and what is wrong with them."""
+    doc = {"schemaVersion": "1.0", "document": "capabilities", "implementation": implementation(adapter), "roles": ["server", "client"]}
+    for line in (ROOT / "tests" / "capabilities.tsv").read_text(encoding="utf-8").splitlines():
+        if line.startswith(adapter + "\t"):
+            doc[line.split("\t")[1]] = line.split("\t")[2].split(",")
+    if broken(adapter, "no-capabilities"):
+        raise SystemExit(3)
     if broken(adapter, "server-token"):
         doc["server"].remove("plus.read")
-    if broken(adapter, "client-token-and-unsupported"):
+    if broken(adapter, "client-token-and-unsupported") or broken(adapter, "client-forgets-token"):
         doc["client"].remove("plus.read")
     if broken(adapter, "client-declares-all"):
         doc["client"].append("operation.multi-item")

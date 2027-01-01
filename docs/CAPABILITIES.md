@@ -57,7 +57,12 @@ do it: `client-unsupported` is a failure then.
 [tests/expected-unsupported.tsv](../tests/expected-unsupported.tsv) lists every result
 of the client suites that is `unsupported`, with its reason. An `unsupported` result
 that is not listed fails the run, and so does a listed one that is no longer
-`unsupported`. So a token that disappears, and a new one, both need a change here.
+`unsupported`.
+
+[tests/capabilities.tsv](../tests/capabilities.tsv) has the tokens and the client
+operations of each adapter. The smoke tests and the client suites compare it with
+what the images print. So a token that disappears, and a new one, both need a change
+there and here, even when every result stays the same.
 
 otfabric is our own go-s7comm server (`own/go-s7comm`), not a reference. Timers,
 counters and block upload are deferred and have no token: see

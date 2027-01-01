@@ -2,13 +2,19 @@
 # SPDX-License-Identifier: MIT
 """Tests of scripts/client-results.py that need no Docker."""
 
+import contextlib
 import importlib.util
+import io
+import itertools
 import json
 import os
+import re
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
+import fake_docker
 import interop_result
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -28,9 +34,11 @@ def document(client, operation, outcome="success", result=None):
     return doc
 
 
-def convert(judged, operations=None, known=None, expected=None, declared=()):
-    """judged: (client, server) -> status and reason of basic-db; None leaves no judgement."""
-    with tempfile.TemporaryDirectory() as d:
+def convert(judged, operations=None, known=None, expected=None, declared=(), refusals=None):
+    """judged: (client, server) -> status and reason of basic-db; None leaves no judgement.
+
+    declared has made-up tokens, so the comparison with tests/capabilities.tsv is off: Whole tests it."""
+    with tempfile.TemporaryDirectory() as d, mock.patch.object(cr, "capability_results", lambda *_: []):
         for client in ("native", "python"):
             (Path(d) / (client + ".capabilities.json")).write_text(json.dumps({"client": list(declared)}))
             for server in ("native", "python"):
@@ -44,7 +52,7 @@ def convert(judged, operations=None, known=None, expected=None, declared=()):
                     if docs[client] is not None:
                         (path / ("op-%s.json" % op)).write_text(json.dumps(docs[client]))
         doc = cr.convert(d, "2026-12-30T00:00:00Z", "x", {"native": None, "python": None}, ["basic-db"], list(operations or {}), known or {},
-                         expected=expected)
+                         expected=expected, refusals=refusals)
     doc["summary"] = interop_result.summarize(doc["results"])
     return doc, {r["id"]: r for r in doc["results"]}
 
@@ -107,7 +115,7 @@ class Results(unittest.TestCase):
 
 class Roles(unittest.TestCase):
     def test_clients_and_servers_can_differ(self):
-        with tempfile.TemporaryDirectory() as d:
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(cr, "capability_results", lambda *_: []):
             doc = cr.convert(d, "2026-12-30T00:00:00Z", "x", {"native": None, "python": None, "java": None}, ["basic-db"], ["szl"], {},
                              clients=["native", "python", "java"], servers=["python"])
         self.assertEqual([r["id"] for r in doc["results"]],
@@ -117,14 +125,31 @@ class Roles(unittest.TestCase):
 
 
 class Agreement(unittest.TestCase):
-    def outcome(self, native, python):
-        _, by_id = convert({}, {"szl": {"native": native, "python": python}})
+    def outcome(self, native, python, **kw):
+        _, by_id = convert({}, {"szl": {"native": native, "python": python}}, **kw)
         res = by_id["agreement.native.szl"]
         return res["outcome"], res.get("reason", "")
 
     def test_same_answer(self):
         self.assertEqual(self.outcome(document("native", "szl", result=SZL), document("python", "szl", result=SZL))[0], "pass")
-        self.assertEqual(self.outcome(document("native", "szl", "refused"), document("python", "szl", "refused"))[0], "pass")
+
+    def test_the_same_refusal_is_only_right_where_it_is_expected(self):
+        refused = (document("native", "szl", "refused"), document("python", "szl", "refused"))
+        for refusals, want in (({("szl", "*"): "refused"}, ""), ({("szl", "native"): "refused", ("szl", "python"): "refused"}, ""),
+                               ({}, "every client sees refused, and expected-refusals.tsv does not list that"),
+                               ({("szl", "python"): "refused"}, "does not list that"), ({("blocks", "*"): "refused"}, "does not list that"),
+                               ({("szl", "*"): "protocol-failure"}, "lists protocol-failure for it")):
+            outcome, reason = self.outcome(*refused, refusals=refusals)
+            self.assertEqual(outcome, "fail" if want else "pass", refusals)
+            self.assertIn(want, reason)
+        success = (document("native", "szl", result=SZL), document("python", "szl", result=SZL))
+        self.assertEqual(self.outcome(*success, refusals={("szl", "*"): "refused"}),
+                         ("fail", "every client sees success, and expected-refusals.tsv lists refused for it"))
+
+    def test_an_empty_result_is_no_agreement(self):
+        empty = (document("native", "szl", result={}), document("python", "szl", result={}))
+        with mock.patch.object(cr.check_document, "errors", lambda *_: []):  # its schema refuses it as well
+            self.assertEqual(self.outcome(*empty), ("fail", "the clients report no field that both have"))
 
     def test_differences(self):
         got = self.outcome(document("native", "szl", result=SZL), document("python", "szl", result=dict(SZL, dataHex="0103")))
@@ -142,6 +167,13 @@ class Agreement(unittest.TestCase):
             outcome, reason = self.outcome(unable, dict(other, implementation=document("python", "szl")["implementation"]))
             self.assertEqual(outcome, "fail")
             self.assertIn("no way to ask: native", reason)
+
+    def test_an_unsupported_agreement_can_be_listed(self):
+        unable = [dict(document(c, "szl", "client-unsupported"), error="no call") for c in ("native", "python")]
+        expected = {"agreement.*.szl": "no way to ask: native, python"}
+        self.assertEqual(self.outcome(*unable, expected=expected)[0], "unsupported")
+        agreed = (document("native", "szl", result=SZL), document("python", "szl", result=SZL))
+        self.assertIn("no longer unsupported", self.outcome(*agreed, expected=expected)[1])
 
     def test_only_padding_is_trimmed(self):
         a = document("native", "x", result={"orderCode": "6ES7 ", "n": 1})
@@ -173,13 +205,38 @@ class Lists(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
             (root / "tests").mkdir()
-            for name in ("fixtures", "adapters"):
-                (root / name).symlink_to(cr.ROOT / name)
+            (root / "fixtures").symlink_to(cr.ROOT / "fixtures")
+            for name in ("client-operations.tsv", "plus-cases.tsv"):
+                (root / "tests" / name).write_text((cr.ROOT / "tests" / name).read_text())
             for ids, want in ((["client.python.*.basic-db", "client.java.*.basic-db", "plus.*.java.areas"], 0),
                               (["client.python.*.basic-db", "client.*.native.basic-db"], 1), (["plus.java.java.basic-db"], 1),
-                              (["client.pyhton.*.basic-db"], 1), (["agreement.native.szl"], 1)):
+                              (["client.pyhton.*.basic-db"], 1), (["agreement.native.szl"], 1),
+                              (["plus.native.python.session"], 1), (["client.plus-python.*.basic-db"], 1),
+                              (["client.otfabric.*.basic-db"], 1), (["client.*.otfabric.basic-db"], 0), (["nope.*.*.basic-db"], 1),
+                              (["agreement.*.state", "agreement.otfabric.state.native-java", "agreement.*.blocks.native-java"], 0),
+                              (["agreement.*.state.native-pyton"], 1), (["agreement.plus-python.state"], 1)):
                 (root / "tests" / "expected-unsupported.tsv").write_text("".join("%s\treason\twhy\n" % i for i in ids))
                 self.assertEqual(len(validate.expected_problems(root, {"basic-db"})), want, ids)
+            for row in ("client.java.java.session\treason", "client.java.java.session reason why"):
+                (root / "tests" / "expected-unsupported.tsv").write_text(row + "\n")
+                self.assertEqual(len(validate.expected_problems(root, {"basic-db"})), 1, row)
+            good = "state\totfabric\trefused\twhy\n"
+            for text, want in ((good, 0), (good + good, 1), (good + "state\t*\trefused\twhy\n", 1), ("state\tjava\ttimeout\twhy\n", 1),
+                               ("nope\tjava\trefused\twhy\n", 1), ("state\tplus-python\trefused\twhy\n", 1), ("state\tjava\trefused\n", 1)):
+                (root / "tests" / "expected-refusals.tsv").write_text(text)
+                self.assertEqual(len(validate.refusal_problems(root)), want, text)
+            cases = (root / "tests" / "plus-cases.tsv").read_text()
+            lines = [line for line in cases.splitlines(True) if not line.startswith("#")]
+            for text, want in ((cases, 0), (cases + lines[0], 1), ("".join(lines[1:]), 1), (cases + "gone\tplus.read\tx\n", 1),
+                               (cases.replace("plus.session", "plus.read", 1), 1)):
+                (root / "tests" / "plus-cases.tsv").write_text(text)
+                self.assertEqual(len(validate.plus_case_problems(root)), want, text)
+
+    def test_the_suites_are_those_of_the_makefile(self):
+        text = (cr.ROOT / "Makefile").read_text()
+        adapters, more, plus = (re.search(r"^%s \?= (.*)$" % n, text, re.M)[1] for n in ("ADAPTERS", "CLASSIC_ADAPTERS", "PLUS_ADAPTERS"))
+        classic = tuple(more.replace("$(ADAPTERS)", adapters).split())
+        self.assertEqual(cr.SUITES, {"client": (classic, classic + ("otfabric",)), "plus": (tuple(plus.split()),) * 2})
 
     def test_known_differences_name_existing_cases(self):
         known = cr.load_known(cr.ROOT / "tests" / "known-client-differences.tsv")
@@ -189,6 +246,135 @@ class Lists(unittest.TestCase):
             suite, *_, last = rid.split(".")
             self.assertIn(last if suite == "client" else rid.split(".")[2], cases if suite == "client" else operations, rid)
             self.assertTrue(k["evidence"].startswith("https://") and k["note"], rid)
+
+
+class Whole(unittest.TestCase):
+    """client-results.py on the reports of a whole run, made up from the lists in tests/."""
+
+    CLIENTS = ("native", "python", "java")
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.reports, self.edited = Path(folder.name), {}
+        self.cases = [r[0] for r in cr.rows(cr.ROOT / "tests" / "cases.tsv")]
+        self.operations = {r[0]: r[1].split()[0] for r in cr.rows(cr.ROOT / "tests" / "client-operations.tsv")}
+        known = cr.load_known(cr.ROOT / "tests" / "known-client-differences.tsv")
+        expected, refusals = cr.load_expected(cr.EXPECTED), cr.load_refusals(cr.REFUSALS)
+        for client, server in itertools.product(self.CLIENTS, self.CLIENTS + ("otfabric",)):
+            self.write(client + ".capabilities.json", fake_docker.capabilities(client))
+            (self.reports / ("%s-%s" % (client, server))).mkdir()
+            for case in self.cases:
+                rid = "client.%s.%s.%s" % (client, server, case)
+                entry = cr.expectation(expected, rid)
+                judged = {"status": "unsupported", "reason": entry[1]} if entry else {
+                    "status": "fail", "reason": known[rid]["reason"]} if rid in known else {"status": "pass"}
+                self.write("%s-%s/%s.json" % (client, server, case), document(client, "run-fixture", result={"fixture": case, "steps": []}))
+                self.write("%s-%s/%s.judged" % (client, server, case), judged)
+            for name, operation in self.operations.items():
+                seen = refusals.get((name, server), refusals.get((name, "*"), "success"))
+                doc = document(client, operation, seen, {"value": 1})
+                # What a known difference says that this client sees: "version: java \"3\", native \"32\"; ..."
+                for rid, k in known.items():
+                    if rid.split(".")[:3] == ["agreement", server, name]:
+                        for field, values in re.findall(r"(\w+): ((?:\w+ (?:\"[^\"]*\"|[\w-]+)(?:, )?)+)", k["reason"]):
+                            value = dict(re.findall(r"(\w+) (\"[^\"]*\"|[\w-]+)", values)).get(client)
+                            if value and field == "outcome":
+                                doc["outcome"] = value
+                            elif value:
+                                doc["result"][field] = json.loads(value)
+                if doc["outcome"] != "success":
+                    del doc["result"]
+                self.write("%s-%s/op-%s.json" % (client, server, name), doc)
+
+    def write(self, name, doc):
+        (self.reports / name).write_text(json.dumps(doc))
+
+    def edit(self, server, name, clients=CLIENTS, **fields):
+        for client in clients:
+            path = "%s-%s/op-%s.json" % (client, server, name)
+            self.edited.setdefault(path, (self.reports / path).read_text())
+            doc = dict(json.loads(self.edited[path]), **fields)
+            if doc["outcome"] != "success":
+                doc.pop("result", None)
+            self.write(path, doc)
+
+    def undo(self):
+        for path, text in self.edited.items():
+            (self.reports / path).write_text(text)
+
+    def main(self, servers=CLIENTS, clients=CLIENTS):
+        """(exit code, the failures by ID, the summary)"""
+        implementation = lambda adapter, *_, **__: {"name": adapter, "version": "1", "independent": True}  # noqa: E731
+        with mock.patch.object(cr.report_to_results, "implementation", implementation), mock.patch.object(
+                cr.check_document, "errors", lambda doc, kind, name: cr.check_document.pinned(doc, name) if kind == "capabilities" else []
+        ), contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            code = cr.main([str(self.reports), "2027-01-01T00:00:00Z", "x", ",".join(a + "=x" for a in self.CLIENTS),
+                            "--clients", ",".join(clients), "--servers", ",".join(servers), *self.cases])
+        doc = json.loads((self.reports / "results.json").read_text())
+        self.assertEqual(interop_result.schema_errors(doc), [])
+        return code, {r["id"]: r["reason"] for r in doc["results"] if r["outcome"] == "fail"}, doc["summary"]
+
+    def test_as_it_is(self):
+        code, failed, summary = self.main()
+        self.assertEqual((code, failed), (0, {}))
+        self.assertEqual({k: v for k, v in summary.items() if v}, {"pass": 268, "unsupported": 15, "known-difference": 14})
+        self.assertEqual(self.main(servers=("otfabric",))[:2], (0, {}))
+        self.assertEqual(self.main(servers=("native", "python"), clients=("native", "python"))[:2], (0, {}))
+
+    def test_a_server_that_loses_a_service_fails_the_run(self):
+        pairs = ("", ".native-java", ".python-java")
+        for name in self.operations:
+            for outcome in ("refused", "protocol-failure"):
+                if name in ("szl-missing", "block-info-missing"):
+                    continue
+                self.undo()
+                self.edit("python", name, outcome=outcome)
+                code, failed, _ = self.main()
+                self.assertEqual(code, 1)
+                self.assertEqual(set(failed), {"agreement.python.%s%s" % (name, p) for p in pairs}, outcome)
+                self.assertIn("every client sees %s" % outcome, failed["agreement.python." + name])
+
+    def test_a_listed_refusal_that_succeeds_fails_the_run(self):
+        for (name, server), outcome in cr.load_refusals(cr.REFUSALS).items():
+            server = "java" if server == "*" else server
+            self.undo()
+            self.edit(server, name, outcome="success", result={"value": 1})
+            code, failed, _ = self.main(servers=(server,))
+            self.assertEqual(code, 1)
+            self.assertIn("expected-refusals.tsv lists %s for it" % outcome, " ".join(failed.values()), name)
+
+    def test_client_unsupported_for_an_operation_that_is_declared_fails_the_run(self):
+        for clients in (self.CLIENTS, ("java",)):
+            self.undo()
+            self.edit("native", "state", clients, outcome="client-unsupported", error="x")
+            code, failed, _ = self.main()
+            self.assertEqual(code, 1)
+            self.assertIn("declares state in clientOperations", failed["agreement.native.state.native-java"])
+
+    def test_an_empty_success_fails_the_run(self):
+        self.edit("native", "state", result={})
+        self.assertIn("agreement.native.state", self.main()[1])
+
+    def test_other_tokens_fail_the_run(self):
+        doc = fake_docker.capabilities("python")
+        doc["client"] = doc["client"][1:] + ["operation.new"]
+        self.write("python.capabilities.json", doc)
+        code, failed, _ = self.main()
+        self.assertEqual(code, 1)
+        self.assertIn("client no longer has area.db", failed["capabilities.python"])
+        self.assertIn("client has a new operation.new", failed["capabilities.python"])
+
+    def test_a_row_that_matches_nothing_fails_the_run(self):
+        with tempfile.TemporaryDirectory() as d:
+            expected, refusals = Path(d) / "expected-unsupported.tsv", Path(d) / "expected-refusals.tsv"
+            expected.write_text(cr.EXPECTED.read_text() + "client.java.*.nothing\tx\ty\nclient.plus-python.*.basic-db\tx\ty\n"
+                                + "agreement.native.nothing.native-java\tx\ty\n")
+            refusals.write_text(cr.REFUSALS.read_text() + "nothing\tjava\trefused\tx\nnothing\totfabric\trefused\tx\n")
+            with mock.patch.object(cr, "EXPECTED", expected), mock.patch.object(cr, "REFUSALS", refusals):
+                code, failed, _ = self.main()
+        self.assertEqual((code, set(failed)), (1, {"client.java.any.nothing", "client.plus-python.any.basic-db",
+                                                   "agreement.native.nothing.native-java", "agreement.java.nothing"}))
 
 
 if __name__ == "__main__":

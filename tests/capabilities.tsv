@@ -1,0 +1,22 @@
+# What `print-capabilities` of each adapter prints, for scripts/check-document.py.
+#
+# The smoke tests and both client suites compare it with the image. So a token that
+# disappears, or a new one, is a change here and in docs/CAPABILITIES.md, and never
+# only a result less. The otfabric image has no such command.
+#
+# Columns, separated by tabs:
+#   1  adapter
+#   2  field of the document: server, client or clientOperations
+#   3  its tokens, sorted, with commas
+native	server	access.read-only-enforce,area.db,area.inputs,area.markers,area.outputs,operation.bit,operation.block-list,operation.concurrent-read,operation.multi-item,operation.pdu-negotiation,operation.read,operation.reconnect,operation.word-length,operation.write
+native	client	area.db,area.inputs,area.markers,area.outputs,operation.bit,operation.block-list,operation.concurrent-read,operation.multi-item,operation.pdu-negotiation,operation.read,operation.reconnect,operation.word-length,operation.write
+native	clientOperations	block-info,block-list,blocks,identity,protection,run-fixture,state,szl
+python	server	access.read-only-enforce,area.db,area.inputs,area.markers,area.outputs,operation.bit,operation.block-list,operation.concurrent-read,operation.multi-item,operation.pdu-negotiation,operation.read,operation.reconnect,operation.word-length,operation.write
+python	client	area.db,area.inputs,area.markers,area.outputs,operation.bit,operation.block-list,operation.concurrent-read,operation.multi-item-read,operation.pdu-negotiation,operation.read,operation.reconnect,operation.word-length,operation.write
+python	clientOperations	block-info,block-list,blocks,identity,protection,run-fixture,state,szl
+java	server	access.read-only-enforce,area.db,area.inputs,area.markers,area.outputs,operation.bit,operation.block-list,operation.concurrent-read,operation.multi-item,operation.pdu-negotiation,operation.read,operation.reconnect,operation.word-length,operation.write,plus.access-level,plus.access-refused,plus.areas,plus.block-list,plus.browse,plus.read,plus.session,plus.structures
+java	client	area.db,area.inputs,area.markers,area.outputs,operation.bit,operation.block-list,operation.concurrent-read,operation.multi-item,operation.pdu-negotiation,operation.read,operation.reconnect,operation.write,plus.access-level,plus.access-refused,plus.areas,plus.block-list,plus.browse,plus.read,plus.session,plus.structures
+java	clientOperations	block-info,block-list,blocks,identity,plus-run-fixture,protection,run-fixture,state,szl
+plus-python	server	plus.access-level,plus.block-list,plus.browse,plus.other-blocks,plus.read,plus.recorded-types,plus.session,plus.type-by-number
+plus-python	client	plus.access-level,plus.access-refused,plus.areas,plus.block-list,plus.browse,plus.read,plus.session,plus.structures,plus.type-by-number
+plus-python	clientOperations	plus-run-fixture

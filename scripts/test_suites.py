@@ -8,6 +8,7 @@ must fail the run: a suite that stays green then is worth nothing.
 
 import json
 import os
+import shutil
 import socket
 import subprocess
 import tempfile
@@ -19,7 +20,6 @@ from pathlib import Path
 import fake_docker
 
 ROOT = Path(__file__).resolve().parent.parent
-FAKE = str(ROOT / "scripts" / "fake_docker.py")
 CONFIRM = bytes.fromhex("0300000b06d00001000100")
 ANSWER = bytes.fromhex("0300000802f08072")
 
@@ -52,16 +52,30 @@ class Suite(unittest.TestCase):
             ports.append("%s=%d" % (server, listener.getsockname()[1]))
         # Nothing that is set for a real run may reach this one.
         self.env = {k: v for k, v in os.environ.items() if not k.startswith(("ADAPTER_IMAGE_", "FAKE_"))}
-        self.env.update(DOCKER=FAKE, PROBE=FAKE, VERSION="local", FAKE_PORTS=",".join(ports), SERVERS="", FIXTURE="")
+        self.env.update(VERSION="local", FAKE_PORTS=",".join(ports), SERVERS="", FIXTURE="")
 
-    def run_suite(self, script, adapters, **env):
+    def copy(self, edits):
+        """A copy of what the suites read, with edits: a file -> a function of its text that gives the new one, or None."""
+        root = Path(tempfile.mkdtemp(dir=self.folder))
+        for name in ("fixtures", "schemas", "scripts", "tests"):
+            shutil.copytree(ROOT / name, root / name)
+        shutil.copy(ROOT / "versions.yaml", root)
+        for name, change in edits.items():
+            text = change((root / name).read_text(encoding="utf-8"))
+            (root / name).unlink() if text is None else (root / name).write_text(text, encoding="utf-8")
+        return root
+
+    def run_suite(self, script, adapters, root=ROOT, **env):
         """(the exit code, the results by ID, what the script says)"""
         folder = Path(tempfile.mkdtemp(dir=self.folder))
         out = folder / "results.json"
-        env = dict(self.env, FAKE_STATE=str(folder), PLUS_REPORT_DIR=str(folder), CLIENT_REPORT_DIR=str(folder), **env)
-        p = subprocess.run([str(ROOT / "scripts" / script), *adapters], env=env, capture_output=True, text=True)
-        self.assertTrue(out.exists(), p.stderr)
-        return p.returncode, {r["id"]: r for r in json.loads(out.read_text())["results"]}, p.stderr
+        out.write_text('{"results": [{"id": "of an earlier run"}]}')
+        fake = str(root / "scripts" / "fake_docker.py")
+        env = {**self.env, "DOCKER": fake, "PROBE": fake, "FAKE_STATE": str(folder), "PLUS_REPORT_DIR": str(folder),
+               "CLIENT_REPORT_DIR": str(folder), "REPORT_DIR": str(folder), **env}
+        p = subprocess.run([str(root / "scripts" / script), *adapters], env=env, capture_output=True, text=True)
+        results = json.loads(out.read_text())["results"] if out.exists() else []
+        return p.returncode, {r["id"]: r for r in results}, p.stderr
 
 
 class Plus(Suite):
@@ -111,6 +125,37 @@ class Plus(Suite):
 
     def test_a_client_that_can_do_more_changes_the_list(self):
         self.broken(("java:client-can-do-more", "java", "plus-python", "type-by-number", "no longer unsupported"))
+
+    def test_a_token_that_disappears_from_a_client_that_works_fails_the_run(self):
+        code, results, log = self.run_suite("plus-interop.sh", ["plus-python"], SERVERS="java", FIXTURE="session",
+                                            FAKE_BREAK="plus-python:client-forgets-token")
+        self.assertEqual((code, results["plus.plus-python.java.session"]["outcome"]), (1, "pass"), log)
+        self.assertIn("client no longer has plus.read", results["capabilities.plus-python"]["reason"])
+
+    def test_a_run_that_stops_early_leaves_no_result(self):
+        for script, env in (("plus-interop.sh", {"FAKE_BREAK": "java:no-capabilities"}), ("plus-interop.sh", {"FIXTURE": "nope"}),
+                            ("interop-clients.sh", {"FAKE_BREAK": "java:no-capabilities"}), ("interop-clients.sh", {"PROBE": "/nope"}),
+                            ("interop.sh", {"PROBE": "/nope"})):
+            code, results, _ = self.run_suite(script, ["java", "java"][:2 if script == "interop.sh" else 1], **env)
+            self.assertNotEqual(code, 0)
+            self.assertEqual(results, {}, script)
+
+    def test_a_deleted_fixture_stops_the_run(self):
+        for fixture in ("session", "scalars"):
+            root = self.copy({"fixtures/s7commplus/%s.json" % fixture: lambda text: None})
+            code, results, log = self.run_suite("plus-interop.sh", [], root=root)
+            self.assertEqual((code, results), (2, {}))
+            self.assertIn("lists %s, and" % fixture, log)
+
+    def test_a_row_that_matches_nothing_fails_a_whole_run(self):
+        rows = ("plus.native.python.session", "plus.jav.*.session", "plus.java.java.nothing")
+        root = self.copy({"tests/expected-unsupported.tsv": lambda text: text + "".join(r + "\tnever\tx\n" for r in rows)})
+        code, results, log = self.run_suite("plus-interop.sh", ["java"], root=root)
+        self.assertEqual(code, 1, log)
+        self.assertEqual({i for i, r in results.items() if r["outcome"] == "fail"}, {r.replace("*", "any") for r in rows})
+        self.assertIn("has no such result", results["plus.jav.any.session"]["reason"])
+        # One fixture is no whole run, and cannot tell.
+        self.assertEqual(self.run_suite("plus-interop.sh", ["java"], root=root, FIXTURE="scalars")[0], 0)
 
     def test_every_break_is_used(self):
         text = Path(__file__).read_text(encoding="utf-8")

@@ -214,6 +214,13 @@ SZL are compared between the clients: both ask one server and must see the same
 same bytes alike. It proves nothing about the values: both servers make them up,
 and neither set is a recorded CPU.
 
+Clients that all see the same refusal agree as well, and a server that loses a
+service would look like that. So every operation needs a success, except where
+[tests/expected-refusals.tsv](../tests/expected-refusals.tsv) lists the refusal: an
+SZL or a block that does not exist, the list of a type without blocks on Snap7's
+server, the Java server and ours, and what our server does not serve (SZL: identity,
+CPU state, protection).
+
 ### Write to a read-only area: `0x03` and `0x0A`
 
 The `read-only-reject` fixture records what Snap7 and python-snap7 do, not

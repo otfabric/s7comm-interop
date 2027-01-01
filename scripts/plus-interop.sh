@@ -4,7 +4,7 @@
 #
 # Usage: plus-interop.sh [adapter...]        default: java plus-python
 #
-# Each fixture of fixtures/s7commplus: a fresh server, then the client's
+# Each fixture of tests/plus-cases.tsv: a fresh server, then the client's
 # `plus-run-fixture` with the SHA-256 of the server's certificate, which the
 # server logs. scripts/plus-results.py judges what the client saw against the
 # fixture. A server is asked with every fixture that it can load; what it then
@@ -33,13 +33,17 @@ clients=("$@")
 read -ra servers <<<"${SERVERS:-${clients[*]}}"
 OUT="${PLUS_REPORT_DIR:-reports/plus}"
 trap cleanup EXIT
+# A run that stops early leaves no result of an earlier one.
+rm -f "${OUT:?}/results.json"
 
 fixtures=()
-for path in "${FIXTURES}"/*.json; do
-  id="$(basename "${path}" .json)"
+while IFS=$'\t' read -r id _; do
   [[ -n "${FIXTURE:-}" && "${FIXTURE}" != "${id}" ]] || fixtures+=("${id}")
+done < <(grep -vE '^[[:space:]]*(#|$)' tests/plus-cases.tsv)
+[[ "${#fixtures[@]}" -gt 0 ]] || { log "no fixture ${FIXTURE:-} in tests/plus-cases.tsv"; exit 2; }
+for id in "${fixtures[@]}"; do
+  [[ -f "${FIXTURES}/${id}.json" ]] || { log "tests/plus-cases.tsv lists ${id}, and ${FIXTURES}/${id}.json is not there"; exit 2; }
 done
-[[ "${#fixtures[@]}" -gt 0 ]] || { log "no fixture ${FIXTURE:-in ${FIXTURES}}"; exit 2; }
 
 pin_of() { # <container>: the SHA-256 of the certificate that the server logged
   "${DOCKER}" logs "$1" 2>/dev/null | sed -n 's/.*"certificate_sha256": *"\([0-9a-f]\{64\}\)".*/\1/p' | head -1

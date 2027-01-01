@@ -70,8 +70,9 @@ counts (`DB=3,FB=0`), and `items` has each item's outcome.
 `fixtures/s7commplus/<id>.json` has a format of its own
 ([schema](../fixtures/schema/plus-fixture.schema.json)): blocks and tags with names,
 types and values, and what a client must find. They are not compiled, because a
-client reads them by name. `make validate` checks them, and `make plus-interop` runs
-each with every client against every server.
+client reads them by name. [tests/plus-cases.tsv](../tests/plus-cases.tsv) lists them
+with their capability tokens. `make validate` checks the list and the fixtures, and
+`make plus-interop` runs each with every client against every server.
 
 | ID | What it covers |
 | --- | --- |

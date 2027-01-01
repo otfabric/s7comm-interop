@@ -7,7 +7,8 @@
 # Each case of tests/cases.tsv: a fresh server, then the client's `run-fixture`,
 # judged by `interop-probe judge`. Each operation of
 # tests/client-operations.tsv: every client asks the same server, and
-# scripts/client-results.py compares what they saw. The documents land in
+# scripts/client-results.py compares what they saw, and wants a success where
+# tests/expected-refusals.tsv does not say otherwise. The documents land in
 # CLIENT_REPORT_DIR/<client>-<server>/ and CLIENT_REPORT_DIR/results.json
 # (interop-result-v1), which decides: a fail, an infra-error, a stale entry of
 # tests/known-client-differences.tsv, a result that is unsupported and not listed in
@@ -31,6 +32,8 @@ adapters=("$@")
 [[ $# -gt 0 ]] || adapters=(native python)
 read -ra servers <<<"${SERVERS:-${adapters[*]}}"
 OUT="${CLIENT_REPORT_DIR:-reports/clients}"
+# A run that stops early leaves no result of an earlier one.
+rm -f "${OUT:?}/results.json"
 require_tools
 trap cleanup EXIT
 

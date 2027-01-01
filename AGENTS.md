@@ -18,7 +18,8 @@ This repository follows **otfabric/engineering policy 1.11**, profile **interope
 | What the repository must and must not do | REQUIREMENTS.md |
 | Fixtures, case lists | docs/FIXTURES.md, fixtures/canonical, tests/cases.tsv |
 | Known differences | tests/known-differences.tsv, tests/known-client-differences.tsv, tests/known-plus-differences.tsv, docs/COMPATIBILITY.md |
-| Results that are unsupported on purpose | tests/expected-unsupported.tsv |
+| Results that are unsupported, and operations that are refused, on purpose | tests/expected-unsupported.tsv, tests/expected-refusals.tsv |
+| Capability tokens of each adapter | tests/capabilities.tsv, docs/CAPABILITIES.md |
 | Capability tokens | docs/CAPABILITIES.md |
 | Upstream constraints and classified differences | docs/COMPATIBILITY.md |
 | Client API to fixture mapping | docs/go-s7comm-coverage.md |

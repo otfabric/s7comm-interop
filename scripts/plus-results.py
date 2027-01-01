@@ -19,7 +19,9 @@ A fixture that a server cannot load is unsupported there, and so is a step that
 the library of a client has no way to do, when the client does not declare the
 token of that step. tests/expected-unsupported.tsv lists both with their reasons: an
 unsupported result that it does not list is a failure, and so is a listed one that
-is no longer unsupported. What a server refuses is a failure. One
+is no longer unsupported. The same run fails for other tokens than the ones of
+tests/capabilities.tsv, and without FIXTURE for a listed row that matches nothing
+(scripts/client-results.py). What a server refuses is a failure. One
 that tests/known-plus-differences.tsv lists with exactly that reason is a known
 difference; an entry that no longer reproduces fails the run.
 """
@@ -38,6 +40,7 @@ spec = importlib.util.spec_from_file_location("client_results", ROOT / "scripts"
 client_results = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(client_results)
 
+CASES = ROOT / "tests" / "plus-cases.tsv"
 KNOWN = ROOT / "tests" / "known-plus-differences.tsv"
 FIXTURES = ROOT / "fixtures" / "s7commplus"
 
@@ -268,8 +271,11 @@ def results(argv):
     for server in servers:
         out += [fixture_result(reports, c, server, f, capabilities) for c in clients for f in fixtures]
         out.append(tls_result(reports, server))
-    doc = client_results.finish(out, started, reproduce, images, client_results.load_known(KNOWN),
-                                client_results.load_expected(client_results.EXPECTED))
+    out += client_results.capability_results(reports, images)
+    expected = client_results.load_expected(client_results.EXPECTED)
+    if argv[6:] == [r[0] for r in client_results.rows(CASES)]:  # the whole suite
+        out += client_results.unmatched(expected, client_results.EXPECTED, "plus", clients, servers, out)
+    doc = client_results.finish(out, started, reproduce, images, client_results.load_known(KNOWN), expected)
     path = str(Path(reports) / "results.json")
     interop_result.write(path, doc)
     bad = interop_result.schema_errors(doc) + interop_result.problems(doc)
