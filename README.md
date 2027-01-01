@@ -234,6 +234,19 @@ Prefer digest pins in go-s7comm CI:
 docker buildx imagetools inspect ghcr.io/otfabric/s7comm-interop-native:v0.12.0
 ```
 
+### Who built an image
+
+The release workflow signs both images without a key of its own, with [cosign](https://github.com/sigstore/cosign). Check the digest that you pin, with **cosign v3**:
+
+```bash
+cosign verify \
+  --certificate-identity https://github.com/otfabric/s7comm-interop/.github/workflows/release.yml@refs/heads/main \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  ghcr.io/otfabric/s7comm-interop-native@sha256:72baa48ac232f283aaa77ffe84e6c23803f5426dcba1ad4eef42ea72d601ac70
+```
+
+That is the image of v0.12.0. The digests of each release are in its `manifest.json`. cosign v2 says "no signatures found", because v3 stores them in another place, and `gh attestation verify` finds nothing either: these images have a signature and no attestation of GitHub. The image of our own stack is the other way round, from the first one after go-s7comm v0.33.0 on.
+
 ## Our own stack
 
 `ghcr.io/otfabric/s7comm-interop-otfabric` is OT Fabric's own S7 server, the `server` package of [go-s7comm](https://github.com/otfabric/go-s7comm), behind the same container contract (adapter name `otfabric`), so you can test an S7 client against our stack with the same fixtures and commands as the references:
