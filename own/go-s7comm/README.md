@@ -57,13 +57,13 @@ make -f own/go-s7comm/Makefile image smoke interop
 (`VERSION=vX.Y.Z` to choose). Reports land in `reports/own/<reference>/`.
 
 Last run, 2027-01-01, the Own stack workflow
-([run 53135999144](https://github.com/otfabric/s7comm-interop/actions/runs/53135999144)),
-go-s7comm v0.31.0 against the v0.11.0 references, on amd64 and arm64: smoke
+([run 53210184943](https://github.com/otfabric/s7comm-interop/actions/runs/53210184943)),
+go-s7comm v0.33.0 against the v0.11.0 references, on amd64 and arm64: smoke
 passed; against each reference 20 pass, 2 known differences (the table above),
-0 fail. It is the first image that tells a client its data blocks. The Self-interop workflow
+0 fail. Images from v0.31.0 on tell a client their data blocks. The Self-interop workflow
 of go-s7comm passed against it
-([run 53136351155](https://github.com/otfabric/go-s7comm/actions/runs/53136351155)).
-Published as `s7comm-interop-otfabric:v0.31.0`,
-`sha256:f53b53787ee029a708544e853fad899734fd8d3df79ab327421807f9157b83a3`
+([run 53210603940](https://github.com/otfabric/go-s7comm/actions/runs/53210603940)).
+Published as `s7comm-interop-otfabric:v0.33.0`,
+`sha256:86c33b4e0290c38fb4ab32c50329bc832a318232eaa565f46c28364ae7f989dc`
 (`:latest` follows the newest run). There is no image for v0.29.0. Images up to v0.27.0 keep the earlier name,
 `snap7-interop-otfabric`.

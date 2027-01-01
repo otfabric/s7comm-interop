@@ -57,6 +57,13 @@ S7comm-plus over TLS gets a suite of its own, with two references that are both 
 - `make interop-clients` fails on an `unsupported` result that is not expected: when the client declares every token of the fixture, when `tests/expected-unsupported.tsv` does not list it with that reason, and when a listed result is no longer `unsupported`. Until now a capability that disappeared turned a pass into `unsupported`, and the run stayed green. It also fails when all clients see the same refusal of an engineering operation and the list does not expect it, which was agreement until now, when an adapter declares other tokens, and when a row of a list matches nothing. No result of the two published references changes.
 - A run of `make interop`, `make interop-clients` or `make plus-interop` that stops early leaves no `results.json` of an earlier run.
 
+### The image of our own stack
+
+`s7comm-interop-otfabric` is built apart from this release, from the latest go-s7comm. What changes here is for the next build:
+
+- **It gets signed build provenance,** which says what workflow of this repository built it, and from what commit: `gh attestation verify oci://ghcr.io/otfabric/s7comm-interop-otfabric@<digest> -R otfabric/s7comm-interop`. The images up to v0.33.0 have none.
+- Its tests then use the references of this release. With the image of go-s7comm v0.33.0, the three classic clients of this release have 89 results that pass, 5 unsupported on purpose, 5 known differences and no failure.
+
 ### Fixed
 
 - The documents said that our own image does not serve the block list. It does since v0.31.0.
