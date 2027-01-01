@@ -1,0 +1,487 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/otfabric/s7comm-interop/fixtures/schema/plus-fixture.schema.json",
+  "title": "A fixture of the S7comm-plus suite (fixtures/s7commplus)",
+  "type": "object",
+  "required": [
+    "format",
+    "schemaVersion",
+    "id",
+    "description",
+    "requires",
+    "server",
+    "expectations"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "format": {
+      "const": "s7comm-interop-plus-fixture"
+    },
+    "schemaVersion": {
+      "const": "1.0"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1
+    },
+    "requires": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^plus\\.[a-z-]+$"
+      }
+    },
+    "server": {
+      "type": "object",
+      "required": [
+        "device",
+        "accessLevel",
+        "blocks"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "device": {
+          "type": "string",
+          "pattern": "^[0-9];[^;]+;V[0-9]+\\.[0-9]+$"
+        },
+        "accessLevel": {
+          "enum": [
+            0,
+            4
+          ]
+        },
+        "blocks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/block"
+          }
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "area",
+              "members"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "area": {
+                "type": "object",
+                "required": [
+                  "type"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "markers",
+                      "inputs",
+                      "outputs"
+                    ]
+                  }
+                }
+              },
+              "members": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/member"
+                }
+              }
+            }
+          }
+        },
+        "otherBlocks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "object",
+              "class",
+              "name"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "object": {
+                "type": "string",
+                "pattern": "^[0-9A-F]{8}$"
+              },
+              "class": {
+                "type": "integer"
+              },
+              "name": {
+                "type": "string"
+              },
+              "number": {
+                "type": "integer"
+              }
+            }
+          }
+        }
+      }
+    },
+    "expectations": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/expectation"
+      }
+    }
+  },
+  "$defs": {
+    "block": {
+      "type": "object",
+      "required": [
+        "number",
+        "name"
+      ],
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "required": [
+            "members"
+          ]
+        },
+        {
+          "required": [
+            "recordedType"
+          ]
+        }
+      ],
+      "properties": {
+        "number": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "name": {
+          "type": "string"
+        },
+        "members": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/member"
+          }
+        },
+        "recordedType": {
+          "type": "object",
+          "required": [
+            "file",
+            "name",
+            "type",
+            "data",
+            "symbols"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "file": {
+              "type": "string",
+              "pattern": "^recordings/[a-z0-9_]+\\.json$"
+            },
+            "name": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "pattern": "^[0-9A-F]{8}$"
+            },
+            "data": {
+              "type": "string",
+              "pattern": "^([0-9a-f]{2})*$"
+            },
+            "symbols": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "path",
+                  "type",
+                  "offset"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "pattern": "^[0-9A-F]+(\\.[0-9A-F]+)*$"
+                  },
+                  "type": {
+                    "enum": [
+                      "BOOL",
+                      "BYTE",
+                      "CHAR",
+                      "WORD",
+                      "INT",
+                      "DWORD",
+                      "DINT",
+                      "REAL",
+                      "LREAL",
+                      "USINT",
+                      "UINT",
+                      "UDINT",
+                      "SINT",
+                      "ULINT",
+                      "LINT",
+                      "LWORD",
+                      "STRING",
+                      "WSTRING"
+                    ]
+                  },
+                  "offset": {
+                    "type": "integer"
+                  },
+                  "bit": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 7
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "member": {
+      "type": "object",
+      "required": [
+        "name",
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "BOOL",
+            "BYTE",
+            "CHAR",
+            "WORD",
+            "INT",
+            "DWORD",
+            "DINT",
+            "REAL",
+            "LREAL",
+            "USINT",
+            "UINT",
+            "UDINT",
+            "SINT",
+            "ULINT",
+            "LINT",
+            "LWORD",
+            "STRING",
+            "WSTRING",
+            "STRUCT"
+          ]
+        },
+        "length": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 254
+        },
+        "bounds": {
+          "description": "The first and the last index of each dimension",
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 12,
+          "items": {
+            "type": "integer"
+          }
+        },
+        "members": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/member"
+          }
+        },
+        "value": {
+          "description": "Integers of 64 bits are decimal texts"
+        },
+        "values": {
+          "description": "In an array of structures: one value for each structure",
+          "type": "array"
+        }
+      }
+    },
+    "value": {
+      "type": "object",
+      "required": [
+        "name",
+        "type"
+      ],
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "required": [
+            "value"
+          ]
+        },
+        {
+          "required": [
+            "outcome"
+          ]
+        }
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "BOOL",
+            "BYTE",
+            "CHAR",
+            "WORD",
+            "INT",
+            "DWORD",
+            "DINT",
+            "REAL",
+            "LREAL",
+            "USINT",
+            "UINT",
+            "UDINT",
+            "SINT",
+            "ULINT",
+            "LINT",
+            "LWORD",
+            "STRING",
+            "WSTRING"
+          ]
+        },
+        "value": {},
+        "outcome": {
+          "enum": [
+            "refused",
+            "name-unknown",
+            "certificate-refused",
+            "client-unsupported",
+            "transport-failure",
+            "timeout",
+            "protocol-failure",
+            "client-failure"
+          ]
+        }
+      }
+    },
+    "expectation": {
+      "type": "object",
+      "required": [
+        "operation"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "operation": {
+          "enum": [
+            "session",
+            "access-level",
+            "wrong-certificate",
+            "reconnect",
+            "list-blocks",
+            "browse",
+            "read",
+            "concurrent-read",
+            "type-by-number"
+          ]
+        },
+        "outcome": {
+          "enum": [
+            "refused",
+            "name-unknown",
+            "certificate-refused",
+            "client-unsupported",
+            "transport-failure",
+            "timeout",
+            "protocol-failure",
+            "client-failure"
+          ]
+        },
+        "access": {
+          "enum": [
+            "full",
+            "none"
+          ]
+        },
+        "blocks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "number",
+              "name"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "number": {
+                "type": "integer"
+              },
+              "name": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "members": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "type"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "type": {
+                "enum": [
+                  "BOOL",
+                  "BYTE",
+                  "CHAR",
+                  "WORD",
+                  "INT",
+                  "DWORD",
+                  "DINT",
+                  "REAL",
+                  "LREAL",
+                  "USINT",
+                  "UINT",
+                  "UDINT",
+                  "SINT",
+                  "ULINT",
+                  "LINT",
+                  "LWORD",
+                  "STRING",
+                  "WSTRING"
+                ]
+              }
+            }
+          }
+        },
+        "values": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/value"
+          }
+        },
+        "clients": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 16
+        },
+        "block": {
+          "type": "integer"
+        }
+      }
+    }
+  }
+}

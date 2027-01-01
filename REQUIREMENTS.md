@@ -8,7 +8,8 @@ What this repository must do and must not do.
 ## Purpose
 
 Deterministic, fixture-driven S7 servers and clients from independent
-implementations (Snap7 and python-snap7), packaged as containers that behave the
+implementations (Snap7 and python-snap7; for S7comm-plus s7comm-java and
+s7commplus-python), packaged as containers that behave the
 same way, so that an S7 client or server can be tested against more than one
 implementation without owning any of them.
 
@@ -50,6 +51,10 @@ protocol-testing framework ([README.md](README.md#out-of-scope-and-why)).
 - R2.3 Where the references differ, the difference is characterised and
   recorded in [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md), never hidden in a
   fixture.
+- R2.4 A reference that is not published (`published: false`) is built from the same
+  kind of pins, wherever its tests run. Nothing of it is copied into this repository
+  ([ADR 0007](docs/adr/0007-s7commplus-suite.md)).
+- R2.5 The S7comm-plus suite uses TLS only. No password, login or older session key.
 
 ## R3 - Evidence
 

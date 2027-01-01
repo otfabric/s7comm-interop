@@ -1,0 +1,108 @@
+{
+  "format": "s7comm-interop-plus-fixture",
+  "schemaVersion": "1.0",
+  "id": "recorded-structures",
+  "description": "The recorded types of a CPU, replayed by the server, with values for seven of their elements. The values are made up.",
+  "requires": [
+    "plus.session",
+    "plus.read",
+    "plus.recorded-types"
+  ],
+  "server": {
+    "device": "1;6ES7 512-1DK01-0AB0 ;V2.9",
+    "accessLevel": 0,
+    "blocks": [
+      {
+        "number": 105,
+        "name": "Recorded",
+        "recordedType": {
+          "file": "recordings/types_structures.json",
+          "name": "types_structures",
+          "type": "92000069",
+          "data": "fffeee900210fffe000c7ffec0200000",
+          "symbols": [
+            {
+              "path": "9.3",
+              "type": "INT",
+              "offset": 6
+            },
+            {
+              "path": "C.5",
+              "type": "DINT",
+              "offset": 0
+            },
+            {
+              "path": "B.1",
+              "type": "REAL",
+              "offset": 12
+            },
+            {
+              "path": "16.A",
+              "type": "BOOL",
+              "offset": 4,
+              "bit": 1
+            },
+            {
+              "path": "17.1.1.9",
+              "type": "BOOL",
+              "offset": 5,
+              "bit": 4
+            },
+            {
+              "path": "18.2.1.A",
+              "type": "WORD",
+              "offset": 8
+            },
+            {
+              "path": "19.5.1.A",
+              "type": "BYTE",
+              "offset": 10
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "expectations": [
+    {
+      "operation": "read",
+      "values": [
+        {
+          "name": "Recorded.IntArr[3]",
+          "type": "INT",
+          "value": -2
+        },
+        {
+          "name": "Recorded.DIntMatrix[2,3]",
+          "type": "DINT",
+          "value": -70000
+        },
+        {
+          "name": "Recorded.RealArr[-1]",
+          "type": "REAL",
+          "value": -2.5
+        },
+        {
+          "name": "Recorded.BoolMatrix[1,2]",
+          "type": "BOOL",
+          "value": true
+        },
+        {
+          "name": "Recorded.FlagArr[1].Flag",
+          "type": "BOOL",
+          "value": true
+        },
+        {
+          "name": "Recorded.FlagWordArr[2].Code",
+          "type": "WORD",
+          "value": 12
+        },
+        {
+          "name": "Recorded.FlagMatrix[1,2].Tag",
+          "type": "BYTE",
+          "value": 127
+        }
+      ]
+    }
+  ]
+}

@@ -401,7 +401,6 @@
               "mc7Size",
               "loadSize",
               "localData",
-              "sbbLength",
               "checksum",
               "version",
               "type",

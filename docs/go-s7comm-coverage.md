@@ -32,9 +32,14 @@ Fixture catalog: [FIXTURES.md](FIXTURES.md).
 | Word-length items (CHAR, WORD, INT, DWORD, DINT, REAL) | DB/markers | `word-lengths` | covered |
 | PDU negotiation | — | `pdu-negotiation` | covered (480 and above) |
 | Large write within PDU | DB | `large-write` | covered |
-| `ListBlocks` (counts) | — | `block-list` | covered on the references; go-s7comm's server does not serve it |
+| `ListBlocks` (counts) | — | `block-list` | covered; go-s7comm's server serves it in the otfabric images since v0.31.0 |
 
 All rows above pass `make interop` on both pinned server images.
+
+These are classic S7comm. The client for S7comm-plus is a module of its own in
+go-s7comm and has no server, so it can be tested against the servers of the
+[S7comm-plus suite](CAPABILITIES.md#s7comm-plus) only, and the clients of that suite
+cannot be tested against it.
 
 ## Not fixture-gated here (client or deferred)
 

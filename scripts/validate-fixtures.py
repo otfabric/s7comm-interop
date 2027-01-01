@@ -72,7 +72,7 @@ def problems(root=ROOT):
             out.append("known-differences.tsv: %s %s: unknown outcome %s" % (adapter, fid, outcome))
         if not evidence.startswith(("https://", "http://")):
             out.append("known-differences.tsv: %s %s: evidence is not a URL" % (adapter, fid))
-    return out + client_problems(root, seen)
+    return out + client_problems(root, seen) + plus_problems(root)
 
 
 def client_problems(root, cases):
@@ -92,13 +92,53 @@ def client_problems(root, cases):
         rid, evidence, reason = row[0], row[3], row[4]
         parts = rid.split(".")
         if not (len(parts) == 4 and parts[0] == "client" and parts[3] in cases
-                or len(parts) == 3 and parts[0] == "agreement" and parts[2] in operations):
+                or len(parts) in (3, 4) and parts[0] == "agreement" and parts[2] in operations):
             out.append("known-client-differences.tsv: %s is not a result of scripts/interop-clients.sh" % rid)
         if not evidence.startswith("https://"):
             out.append("known-client-differences.tsv: %s: evidence is not a URL" % rid)
         if not reason:
             out.append("known-client-differences.tsv: %s: no reason" % rid)
     return out
+
+
+def plus_problems(root):
+    """The fixtures of the S7comm-plus suite and the list of its known differences."""
+    out, ids = [], set()
+    folder = root / "fixtures" / "s7commplus"
+    schema = json.loads((root / "fixtures" / "schema" / "plus-fixture.schema.json").read_text(encoding="utf-8"))
+    for path in sorted(folder.glob("*.json")):
+        fixture = json.loads(path.read_text(encoding="utf-8"))
+        ids.add(path.stem)
+        if fixture.get("id") != path.stem:
+            out.append("s7commplus/%s: its id is %s" % (path.name, fixture.get("id")))
+        out += ["s7commplus/%s: %s" % (path.name, e) for e in schema_errors(schema, fixture)]
+        for block in fixture.get("server", {}).get("blocks", []):
+            recorded = block.get("recordedType")
+            if recorded and recorded["name"] not in json.loads((folder / recorded["file"]).read_text(encoding="utf-8")):
+                out.append("s7commplus/%s: %s has no %s" % (path.name, recorded["file"], recorded["name"]))
+    if not ids:
+        out.append("s7commplus: no fixture")
+    for row in rows(root / "tests" / "known-plus-differences.tsv"):
+        if len(row) != 6:
+            out.append("known-plus-differences.tsv: %r: want 6 tab-separated columns" % row)
+            continue
+        parts = row[0].split(".")
+        if not (len(parts) == 4 and parts[0] == "plus" and parts[3] in ids
+                or len(parts) == 3 and parts[0] == "plus-tls" and parts[2] == "without-tls"):
+            out.append("known-plus-differences.tsv: %s is not a result of scripts/plus-interop.sh" % row[0])
+        if not row[3].startswith("https://") or not row[4] or not row[5]:
+            out.append("known-plus-differences.tsv: %s: no evidence, reason or note" % row[0])
+    return out
+
+
+def schema_errors(schema, doc):
+    """Schema violations; empty without the jsonschema package."""
+    try:
+        import jsonschema
+    except ImportError:
+        return []
+    found = jsonschema.Draft202012Validator(schema).iter_errors(doc)
+    return ["%s: %s" % ("/".join(str(p) for p in e.absolute_path), e.message) for e in found]
 
 
 def main():

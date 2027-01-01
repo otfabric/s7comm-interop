@@ -16,8 +16,9 @@
 # published and the pairs with different servers run at the same time.
 #
 # Environment: VERSION (local or a release tag), ADAPTER_IMAGE_<adapter>,
-# BUILD_PLATFORM, CLIENT_REPORT_DIR (default reports/clients), FIXTURE (one
-# fixture ID, then no operations), PROBE.
+# SERVERS (the servers, when they are not the clients: an image without the
+# client role, such as otfabric), BUILD_PLATFORM, CLIENT_REPORT_DIR (default
+# reports/clients), FIXTURE (one fixture ID, then no operations), PROBE.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -27,30 +28,10 @@ source scripts/lib.sh
 
 adapters=("$@")
 [[ $# -gt 0 ]] || adapters=(native python)
+read -ra servers <<<"${SERVERS:-${adapters[*]}}"
 OUT="${CLIENT_REPORT_DIR:-reports/clients}"
 require_tools
 trap cleanup EXIT
-
-wait_ready() { # <container>
-  local i
-  for ((i = 0; i < READY_TIMEOUT * 10; i++)); do
-    [[ "$("${DOCKER}" logs "$1" 2>&1)" == *'"server_ready"'* ]] && return 0
-    sleep 0.1
-  done
-  log "server $1 is not ready"
-  return 1
-}
-
-run_client() { # <client> <server container> <document> <client args...>
-  local client="$1" cid="$2" doc="$3"
-  shift 3
-  # A client gets no capability at all.
-  "${DOCKER}" run --rm --platform="${BUILD_PLATFORM}" --network "container:${cid}" \
-    -v "${ROOT}/fixtures/compiled:/fixtures:ro" \
-    --read-only --cap-drop ALL --security-opt no-new-privileges \
-    --label "s7comm-interop.run=$$" \
-    "$(image_of "${client}")" client "$@" --host 127.0.0.1 </dev/null >"${doc}" 2>"${doc%.json}.log"
-}
 
 against() { # <server>: every client and case
   local server="$1" client cid id args rc
@@ -84,7 +65,7 @@ against() { # <server>: every client and case
 
 started="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 pids=()
-for server in "${adapters[@]}"; do
+for server in "${servers[@]}"; do
   for client in "${adapters[@]}"; do
     mkdir -p "${OUT}/${client}-${server}"
     # Documents of an earlier run must not count for this one.
@@ -96,10 +77,12 @@ done
 for pid in "${pids[@]}"; do wait "${pid}"; done
 
 images=()
-for adapter in "${adapters[@]}"; do images+=("${adapter}=$(image_of "${adapter}")"); done
+while read -r adapter; do
+  images+=("${adapter}=$(image_of "${adapter}")")
+done < <(printf '%s\n' "${adapters[@]}" "${servers[@]}" | awk '!seen[$0]++')
 ids=()
 while read -r id; do ids+=("${id}"); done < <(cases)
 python3 scripts/client-results.py "${OUT}" "${started}" \
-  "VERSION=${VERSION} BUILD_PLATFORM=${BUILD_PLATFORM} FIXTURE=${FIXTURE:-} scripts/interop-clients.sh ${adapters[*]}" \
-  "$(IFS=,; echo "${images[*]}")" "${ids[@]}"
+  "VERSION=${VERSION} BUILD_PLATFORM=${BUILD_PLATFORM} FIXTURE=${FIXTURE:-} SERVERS='${servers[*]}' scripts/interop-clients.sh ${adapters[*]}" \
+  "$(IFS=,; echo "${images[*]}")" --clients "$(IFS=,; echo "${adapters[*]}")" --servers "$(IFS=,; echo "${servers[*]}")" "${ids[@]}"
 echo "[interop-clients] ${adapters[*]}: passed"

@@ -1,0 +1,233 @@
+"""The client role: the library's own client, over TLS with a pinned certificate. It only reads.
+
+It reports what it saw and judges nothing. What the library has no way to do is
+client-unsupported, and never worked around.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime
+import json
+import re
+import sys
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from typing import Any
+
+from s7commplus.client import S7CommPlusClient
+from s7commplus.error import (
+    S7CertificateError,
+    S7ConnectionError,
+    S7Error,
+    S7RequestError,
+    S7ReturnValueError,
+    S7TimeoutError,
+)
+
+from s7plus_interop.about import OPERATIONS, implementation
+from s7plus_interop.fixture import load
+
+OK, FAIL, USAGE, UNSUPPORTED, TIMEOUT, PROTOCOL, CONNECTION = range(7)
+LONG = {"LWORD", "LINT", "ULINT"}
+# 0 is a CPU without protection: both it and 1 permit everything.
+ACCESS = {0: "full", 1: "full", 2: "read", 3: "hmi", 4: "none"}
+
+
+class Unsupported(Exception):
+    """The library has no way to do this."""
+
+
+class UsageError(Exception):
+    """The command line is wrong."""
+
+
+class _Parser(argparse.ArgumentParser):
+    def error(self, message: str) -> Any:
+        raise UsageError(message)
+
+
+def note(doc: dict[str, Any], step: Callable[[], None]) -> int:
+    """Run a step, and put its outcome and its error into doc. Gives the exit code."""
+    outcome, code = "success", OK
+    try:
+        step()
+    except Unsupported as error:
+        outcome, code = "client-unsupported", UNSUPPORTED
+        doc["error"] = str(error)
+    except S7ReturnValueError as error:
+        outcome, code = "refused", PROTOCOL
+        doc["returnValue"] = f"0x{error.return_value & 0xFFFFFFFFFFFFFFFF:016X}"
+        doc["error"] = str(error)
+    except S7CertificateError as error:
+        outcome, code = "certificate-refused", CONNECTION
+        doc["error"] = str(error)
+    except S7TimeoutError as error:
+        outcome, code = "timeout", TIMEOUT
+        doc["error"] = str(error)
+    except (S7ConnectionError, OSError) as error:
+        outcome, code = "transport-failure", CONNECTION
+        doc["error"] = str(error)
+    except KeyError as error:
+        # The library raises it for a name that its list of the program does not have.
+        outcome, code = "name-unknown", PROTOCOL
+        doc["error"] = str(error)
+    except (S7RequestError, S7Error) as error:
+        outcome, code = "protocol-failure", PROTOCOL
+        doc["error"] = str(error)
+    except Exception as error:  # noqa: BLE001 - whatever the library raises is its outcome
+        outcome, code = "client-failure", FAIL
+        doc["error"] = repr(error)
+    doc["outcome"] = outcome
+    return code
+
+
+def plain(value: Any, type_name: str = "") -> Any:
+    """A value of the library as a fixture has it: 64-bit integers are decimal texts."""
+    if isinstance(value, list):
+        return [plain(v, type_name) for v in value]
+    if isinstance(value, dict):
+        return {str(k): plain(v, type_name) for k, v in value.items()}
+    if isinstance(value, bool) or not isinstance(value, int):
+        if isinstance(value, bytes):
+            return value.hex()
+        if isinstance(value, datetime.date | datetime.time | datetime.timedelta):
+            return str(value)
+        return value
+    return str(value) if type_name in LONG else value
+
+
+class Session:
+    """One session, and the steps of a fixture on it."""
+
+    def __init__(self, host: str, port: int, pin: str, timeout: float) -> None:
+        self._target = (host, port, pin, timeout)
+        self.client = self._open(pin)
+
+    def _open(self, pin: str) -> S7CommPlusClient:
+        host, port, _, timeout = self._target
+        client = S7CommPlusClient()
+        client.connect(
+            host,
+            port,
+            use_tls=True,
+            tls_cert_fingerprint=pin,
+            allow_legacy_key_fallback=False,
+            timeout=timeout,
+            explore_timeout=timeout,
+        )
+        return client
+
+    def step(self, expected: dict[str, Any], doc: dict[str, Any]) -> None:
+        name = str(expected["operation"]).replace("-", "_")
+        method = getattr(self, "do_" + name, None)
+        if method is None:
+            raise Unsupported("unknown fixture operation")
+        method(expected, doc)
+
+    def do_session(self, _: dict[str, Any], doc: dict[str, Any]) -> None:
+        info = self.client.device_info
+        fingerprint = self.client.peer_certificate_fingerprint()
+        doc["device"] = info.device_string if info else ""
+        doc["certificateSha256"] = fingerprint.hex() if fingerprint else ""
+
+    def do_access_level(self, _: dict[str, Any], doc: dict[str, Any]) -> None:
+        level = self.client.protection_level
+        doc["access"] = "unknown" if level is None else ACCESS.get(level, "unknown")
+
+    def do_wrong_certificate(self, _: dict[str, Any], doc: dict[str, Any]) -> None:
+        pin = self._target[2]
+        self._open(("1" if pin[0] == "0" else "0") + pin[1:]).disconnect()
+
+    def do_reconnect(self, _: dict[str, Any], doc: dict[str, Any]) -> None:
+        self.client.disconnect()
+        self.client = self._open(self._target[2])
+
+    def do_list_blocks(self, _: dict[str, Any], doc: dict[str, Any]) -> None:
+        doc["blocks"] = [
+            {"number": b.number, "name": b.name} for b in self.client.list_datablocks()
+        ]
+
+    def do_browse(self, _: dict[str, Any], doc: dict[str, Any]) -> None:
+        doc["members"] = [
+            {"name": m["name"], "type": str(m["data_type"]).upper()} for m in self.client.browse()
+        ]
+
+    def _values(self, client: S7CommPlusClient, expected: dict[str, Any]) -> list[dict[str, Any]]:
+        out = []
+        for wanted in expected["values"]:
+            item: dict[str, Any] = {"name": wanted["name"]}
+
+            def read(item: dict[str, Any] = item, type_name: str = wanted.get("type", "")) -> None:
+                item["value"] = plain(client.read_value(item["name"]), type_name)
+
+            note(item, read)
+            out.append(item)
+        return out
+
+    def do_read(self, expected: dict[str, Any], doc: dict[str, Any]) -> None:
+        doc["values"] = self._values(self.client, expected)
+
+    def do_concurrent_read(self, expected: dict[str, Any], doc: dict[str, Any]) -> None:
+        def one(_: int) -> list[dict[str, Any]]:
+            client = self._open(self._target[2])
+            try:
+                return self._values(client, expected)
+            finally:
+                client.disconnect()
+
+        count = expected["clients"]
+        with ThreadPoolExecutor(count) as pool:
+            doc["clients"] = list(pool.map(one, range(count)))
+
+    def do_type_by_number(self, expected: dict[str, Any], doc: dict[str, Any]) -> None:
+        """Ask for the type of one block alone, by the number that the block gives for it."""
+        block = next(b for b in self.client.list_datablocks() if b.number == expected["block"])
+        number = int.from_bytes(self.client.read_symbolic(block.rid, [1]), "big")
+        doc["type"] = f"0x{number:08X}"
+        doc["answerOctets"] = len(self.client.explore(number))
+
+
+def run(args: list[str]) -> int:
+    """`client plus-run-fixture`: one JSON document on stdout."""
+    if not args or args[0] not in OPERATIONS:
+        raise UsageError("client needs an operation: " + ", ".join(OPERATIONS))
+    parser = _Parser(add_help=False, allow_abbrev=False)
+    parser.add_argument("--host", required=True)
+    parser.add_argument("--port", type=int, default=102)
+    parser.add_argument("--fixture", required=True)
+    parser.add_argument("--pin", required=True)
+    parser.add_argument("--timeout-ms", type=int, default=5000)
+    options = parser.parse_args(args[1:])
+    if not re.fullmatch("[0-9a-f]{64}", options.pin):
+        raise UsageError("--pin is not the SHA-256 of a certificate, 64 lower-case digits")
+    if not 1 <= options.port <= 65535 or options.timeout_ms < 1:
+        raise UsageError("--port or --timeout-ms is out of range")
+    try:
+        fixture = load(options.fixture)
+    except (OSError, ValueError) as error:
+        raise UsageError(f"cannot read fixture {options.fixture}: {error}") from error
+    steps: list[dict[str, Any]] = []
+    doc: dict[str, Any] = {
+        "schemaVersion": "1.0",
+        "document": "plus-client-result",
+        "implementation": implementation(),
+        "operation": "plus-run-fixture",
+        "target": {"host": options.host, "port": options.port},
+        "fixture": fixture["id"],
+    }
+
+    def play() -> None:
+        session = Session(options.host, options.port, options.pin, options.timeout_ms / 1000)
+        try:
+            for index, expected in enumerate(fixture["expectations"]):
+                step: dict[str, Any] = {"index": index, "operation": expected["operation"]}
+                steps.append(step)
+                note(step, lambda e=expected, s=step: session.step(e, s))  # type: ignore[misc]
+        finally:
+            session.client.disconnect()
+
+    code = note(doc, play)
+    doc["steps"] = steps
+    sys.stdout.write(json.dumps(doc, separators=(",", ":"), ensure_ascii=False) + "\n")
+    return code

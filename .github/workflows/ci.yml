@@ -228,6 +228,24 @@ jobs:
           exit-code: "1"
           format: table
 
+      - name: Scan java (fixable CRITICAL blocks PR)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: s7comm-interop-java:local
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          format: table
+
+      - name: Scan plus-python (fixable CRITICAL blocks PR)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: s7comm-interop-plus-python:local
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          format: table
+
   interop:
     name: interop${{ matrix.arch == 'arm64' && ' (arm64)' || '' }}
     strategy:
@@ -266,7 +284,7 @@ jobs:
 
       # Builds nothing again: the images are the ones of the step before.
       - name: Client role gate
-        run: scripts/interop-clients.sh native python
+        run: scripts/interop-clients.sh native python java
 
       # Which results rest on python-snap7 itself, and which on the adapter.
       - name: Stock python-snap7 gate
@@ -277,5 +295,56 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: interop-reports-${{ matrix.arch }}
+          path: reports/
+          if-no-files-found: ignore
+
+  # The adapters no release publishes: their contract, and S7comm-plus over TLS.
+  s7commplus:
+    name: s7commplus${{ matrix.arch == 'arm64' && ' (arm64)' || '' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    env:
+      BUILD_PLATFORM: linux/${{ matrix.arch }}
+    needs: ci
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: "1.26.x"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      # Without it the schema checks of the documents and fixtures are skipped.
+      - name: Install the schema validator
+        run: |
+          python3 -m venv "${RUNNER_TEMP}/venv"
+          "${RUNNER_TEMP}/venv/bin/pip" -q install jsonschema==4.25.1
+          echo "${RUNNER_TEMP}/venv/bin" >> "$GITHUB_PATH"
+
+      - name: Fixtures against their schema
+        run: python3 scripts/validate-fixtures.py
+
+      - name: Java and s7commplus-python image smoke
+        run: make smoke-java smoke-plus-python
+
+      - name: S7comm-plus gate
+        run: make plus-interop
+
+      - name: Upload the reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: s7commplus-reports-${{ matrix.arch }}
           path: reports/
           if-no-files-found: ignore

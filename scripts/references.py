@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""The two reference implementations as versions.yaml records them.
+"""The reference implementations as versions.yaml records them.
 
 report-to-results.py names them in results.json, release-manifest.py in the
 release's manifest.json. A two-level lookup of versions.yaml, without a YAML
@@ -9,7 +9,8 @@ parser: each reference is a top-level section of "  key: value" lines.
 import re
 
 # adapter -> its section of versions.yaml, and the field that holds its name.
-SECTIONS = {"native": ("native_snap7", "name"), "python": ("python_snap7", "package")}
+SECTIONS = {"native": ("native_snap7", "name"), "python": ("python_snap7", "package"),
+            "java": ("java_s7comm", "name"), "plus-python": ("python_s7commplus", "package")}
 REQUIRED = ("repository", "version", "license", "roles", "published")
 
 
@@ -35,11 +36,11 @@ def _field(block, key):
 def _images(text):
     """The images: map of versions.yaml, adapter -> image."""
     m = re.search(r"^images:\n((?:[ \t]+.*\n)*)", text, re.M)
-    return dict(re.findall(r'^  (\w+): "([^"]+)"', m.group(1), re.M)) if m else {}
+    return dict(re.findall(r'^  ([\w-]+): "([^"]+)"', m.group(1), re.M)) if m else {}
 
 
 def load(text):
-    """{adapter: reference} for both references of versions.yaml.
+    """{adapter: reference} for every reference of versions.yaml.
 
     A reference has name, upstream, version, revision (when recorded),
     license, roles, published and, when published, image. A missing field

@@ -18,11 +18,18 @@ DOCKER    ?= docker
 NATIVE_IMAGE ?= s7comm-interop-native:local
 PYTHON_IMAGE ?= s7comm-interop-python:local
 PROBE_ADDR ?= 127.0.0.1:1102
-PYTHON_DIR := adapters/python
+JAVA_IMAGE ?= s7comm-interop-java:local
+PLUS_PYTHON_IMAGE ?= s7comm-interop-plus-python:local
+PYTHON_DIRS := adapters/python adapters/plus-python
 
 # The adapters (adapters/<name>/) this repository builds and tests, and those a
 # release publishes. own/ is apart: make -f own/go-s7comm/Makefile.
 ADAPTERS ?= native python
+# Adapters that are built and tested here and that no release publishes
+# (versions.yaml, published: false; docs/adr/0007), and those of the S7comm-plus suite.
+LOCAL_ADAPTERS ?= java plus-python
+CLASSIC_ADAPTERS ?= $(ADAPTERS) java
+PLUS_ADAPTERS ?= java plus-python
 PUBLISHED_ADAPTERS ?= native python
 # local: the images `make images` builds; vX.Y.Z: the published images of a release.
 VERSION ?= local
@@ -35,8 +42,9 @@ RETRY := scripts/retry.sh
 .PHONY: help all fmt lint test ci validate documents bootstrap-check build fixturectl probe-bin interop-clients \
 	fixtures fixtures-check fixtures-update capabilities print-adapters print-published-adapters \
 	buildx-setup buildx publish-arch publish-manifest digests clean smoke \
-	native python images publish up down probe smoke-native smoke-python \
-	candidate-native candidate-python python-test interop report sbom scan notices fuzz
+	native python java plus-python images publish up down probe smoke-native smoke-python \
+	smoke-java smoke-plus-python plus-interop \
+	candidate-native candidate-python candidate-java candidate-plus-python python-test interop report sbom scan notices fuzz
 
 all: validate images ## Validate fixtures and versions and build the local images
 
@@ -49,7 +57,7 @@ fmt: ## Format Go and other available trees
 	@chmod +x scripts/bootstrap-check.sh
 	@if command -v ruff >/dev/null 2>&1; then \
 		echo "Running ruff format"; \
-		ruff format $(PYTHON_DIR); \
+		ruff format $(PYTHON_DIRS); \
 	fi
 
 lint: ## Lint bootstrap contracts, shell scripts and Go packages
@@ -89,15 +97,15 @@ test: ## Run unit tests, fixture validation and golden checks
 	@$(MAKE) python-test
 	@echo "OK: tests passed"
 
-python-test: ## Run Python adapter unit tests in an isolated venv
-	@echo "Running Python adapter tests"
-	@python3 -m venv $(PYTHON_DIR)/.venv
-	@$(PYTHON_DIR)/.venv/bin/pip -q install --upgrade pip
-	@$(PYTHON_DIR)/.venv/bin/pip -q install -r $(PYTHON_DIR)/requirements-dev.txt
-	@$(PYTHON_DIR)/.venv/bin/pip -q install -e $(PYTHON_DIR)
-	@cd $(PYTHON_DIR) && .venv/bin/ruff check .
-	@cd $(PYTHON_DIR) && .venv/bin/mypy
-	@cd $(PYTHON_DIR) && .venv/bin/pytest
+python-test: ## Run the unit tests of the Python adapters, each in a venv of its own
+	@for d in $(PYTHON_DIRS); do \
+		echo "Running the tests of $$d" && \
+		python3 -m venv $$d/.venv && \
+		$$d/.venv/bin/pip -q install --upgrade pip && \
+		$$d/.venv/bin/pip -q install -r $$d/requirements-dev.txt && \
+		$$d/.venv/bin/pip -q install -e $$d && \
+		(cd $$d && .venv/bin/ruff check . && .venv/bin/mypy && .venv/bin/pytest) || exit 1; \
+	done
 
 bootstrap-check: ## Validate repository skeleton and required docs
 	@./scripts/bootstrap-check.sh
@@ -184,8 +192,18 @@ python: ## Build pure-Python server image (BUILD_PLATFORM optional override)
 		-f adapters/python/Dockerfile \
 		-t $(PYTHON_IMAGE) .
 
-images: $(ADAPTERS) ## Build every adapter image for BUILD_PLATFORM as s7comm-interop-<adapter>:local
-	@echo "images: $(ADAPTERS) built"
+java: ## Build the image of the Java libraries, server and client (local only, never published)
+	@$(DOCKER) build --platform=$(BUILD_PLATFORM) \
+		-f adapters/java/Dockerfile \
+		-t $(JAVA_IMAGE) .
+
+plus-python: ## Build the image of s7commplus-python, server and client (local only, never published)
+	@$(DOCKER) build --platform=$(BUILD_PLATFORM) \
+		-f adapters/plus-python/Dockerfile \
+		-t $(PLUS_PYTHON_IMAGE) .
+
+images: $(ADAPTERS) $(LOCAL_ADAPTERS) ## Build every adapter image for BUILD_PLATFORM as s7comm-interop-<adapter>:local
+	@echo "images: $(ADAPTERS) $(LOCAL_ADAPTERS) built"
 
 # IMAGE_TAG defaults to versions.yaml interop_version (e.g. 0.1.0 → tags v0.1.0 and 0.1.0).
 # Requires: docker login ghcr.io (write:packages). Public package visibility set in GHCR UI.
@@ -204,13 +222,21 @@ probe: probe-bin ## Smoke-probe an S7 server (PROBE_ADDR, default localhost:1102
 	@$(PROBE) -addr $(PROBE_ADDR) -db 1 -offset 8 -length 4 -write-hex deadbeef
 
 smoke: images probe-bin ## Container-contract smoke test of every adapter (scripts/smoke.sh)
-	@for a in $(ADAPTERS); do scripts/smoke.sh $$a || exit 1; done
+	@for a in $(CLASSIC_ADAPTERS); do scripts/smoke.sh $$a || exit 1; done
+	@for a in $(PLUS_ADAPTERS); do scripts/plus-smoke.sh $$a || exit 1; done
 
 smoke-native: native probe-bin ## Build the native image and run its contract smoke test
 	@scripts/smoke.sh native
 
 smoke-python: python probe-bin ## Build the Python image and run its contract smoke test
 	@HOST_PORT=2102 scripts/smoke.sh python
+
+smoke-java: java probe-bin ## Build the Java image and run both contract smoke tests
+	@HOST_PORT=3102 scripts/smoke.sh java
+	@scripts/plus-smoke.sh java
+
+smoke-plus-python: plus-python ## Build the s7commplus-python image and run its contract smoke test
+	@scripts/plus-smoke.sh plus-python
 
 # Candidates of the Upstream workflow (.github/workflows/upstream.yml): build an
 # image at the latest upstream and smoke-probe it. Pins are not changed: the
@@ -235,14 +261,39 @@ candidate-python: probe-bin ## Build + smoke the Python image at a python-snap7 
 	exit $$rc
 	@ADAPTER_IMAGE_python=s7comm-interop-python:candidate HOST_PORT=2102 scripts/smoke.sh python
 
-interop: images probe-bin ## Cross-stack self-test: every case of tests/cases.tsv on the two ADAPTERS (FIXTURE=id optional)
-	@scripts/interop.sh $(ADAPTERS)
+candidate-java: probe-bin ## Build + smoke the Java image at a release of the libraries (CANDIDATE_VERSION=...)
+	@test -n "$(CANDIDATE_VERSION)" || { echo "CANDIDATE_VERSION=<version> is required" >&2; exit 1; }
+	@commit() { git ls-remote "https://github.com/monindo/s7comm-java-$$1.git" "refs/tags/v$(CANDIDATE_VERSION)" "refs/tags/v$(CANDIDATE_VERSION)^{}" | tail -1 | cut -f1; }; \
+	$(DOCKER) build --platform=$(BUILD_PLATFORM) \
+		-f adapters/java/Dockerfile \
+		--build-arg JAVA_VERSION=$(CANDIDATE_VERSION) \
+		--build-arg JAVA_COMMON_REVISION=$$(commit common) \
+		--build-arg JAVA_CLIENT_REVISION=$$(commit client) \
+		--build-arg JAVA_SERVER_REVISION=$$(commit server) \
+		-t s7comm-interop-java:candidate .
+	@ADAPTER_IMAGE_java=s7comm-interop-java:candidate HOST_PORT=3102 scripts/smoke.sh java
+	@ADAPTER_IMAGE_java=s7comm-interop-java:candidate scripts/plus-smoke.sh java
 
-interop-stock: images probe-bin ## The cases against python-snap7's own handlers instead of the adapter's (docs/COMPATIBILITY.md)
+candidate-plus-python: ## Build + smoke the s7commplus-python image at a release (CANDIDATE_VERSION=...; without hashes)
+	@test -n "$(CANDIDATE_VERSION)" || { echo "CANDIDATE_VERSION=<version> is required" >&2; exit 1; }
+	@$(DOCKER) build --platform=$(BUILD_PLATFORM) \
+		-f adapters/plus-python/Dockerfile \
+		--build-arg CANDIDATE_VERSION=$(CANDIDATE_VERSION) \
+		-t s7comm-interop-plus-python:candidate .
+	@ADAPTER_IMAGE_plus_python=s7comm-interop-plus-python:candidate scripts/plus-smoke.sh plus-python
+
+interop: $(CLASSIC_ADAPTERS) probe-bin ## Cross-stack self-test: every case of tests/cases.tsv on the two ADAPTERS, then on java (FIXTURE=id optional)
+	@scripts/interop.sh $(ADAPTERS)
+	@REPORT_DIR=$(REPORT_DIR)/java scripts/interop.sh native java
+
+interop-stock: $(ADAPTERS) probe-bin ## The cases against python-snap7's own handlers instead of the adapter's (docs/COMPATIBILITY.md)
 	@REPORT_DIR=$(REPORT_DIR)/stock scripts/interop.sh native python-stock
 
-interop-clients: images probe-bin ## Every client adapter against every server adapter (FIXTURE=id optional)
-	@scripts/interop-clients.sh $(ADAPTERS)
+interop-clients: $(CLASSIC_ADAPTERS) probe-bin ## Every client adapter against every server adapter (FIXTURE=id optional)
+	@scripts/interop-clients.sh $(CLASSIC_ADAPTERS)
+
+plus-interop: $(PLUS_ADAPTERS) ## S7comm-plus over TLS: every client against every server (FIXTURE=id optional)
+	@scripts/plus-interop.sh $(PLUS_ADAPTERS)
 
 report: ## Show latest interop markdown reports
 	@ls -1 reports/*/report.md 2>/dev/null || echo "no reports yet; run make interop"
@@ -297,6 +348,6 @@ digests: ## Print "<adapter> <digest>" of the published multi-arch images of VER
 clean: ## Remove test containers, the local images, reports/ results and bin/
 	@$(DOCKER) ps -aq --filter "label=s7comm-interop.run" | xargs -r $(DOCKER) rm -f >/dev/null 2>&1 || true
 	@$(DOCKER) compose down --remove-orphans 2>/dev/null || true
-	@for a in $(ADAPTERS); do $(DOCKER) rmi s7comm-interop-$$a:local 2>/dev/null || true; done
+	@for a in $(ADAPTERS) $(LOCAL_ADAPTERS); do $(DOCKER) rmi s7comm-interop-$$a:local 2>/dev/null || true; done
 	@find reports -mindepth 1 -not -name .gitkeep -delete 2>/dev/null || true
 	@find bin -mindepth 1 -delete 2>/dev/null || true

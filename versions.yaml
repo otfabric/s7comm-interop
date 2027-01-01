@@ -2,11 +2,13 @@
 # Image digests and upstream pins are release artifacts; do not float tags.
 
 interop_version: "0.11.0"
-contract_version: "1.2"       # docs/CONTAINER_CONTRACT.md
+contract_version: "1.3"       # docs/CONTAINER_CONTRACT.md
 fixture_schema: "1.1.0"
 fixture_compiler: "0.1.0"
 
-# The two reference implementations (adapters native and python). name,
+# The reference implementations. Adapters native and python are the published
+# pair; java and plus-python are built where the tests run and not published
+# (docs/adr/0007-s7commplus-suite.md). name,
 # repository, version, revision, license, roles and published are what
 # results.json and the release's manifest.json say of them
 # (scripts/references.py); scripts/check-versions.sh checks them.
@@ -30,6 +32,30 @@ python_snap7:
   extras: []
   note: "Pure-Python snap7.server.Server and snap7.client.Client. Image must not load libsnap7."
 
+# Classic S7comm and S7comm-plus. revision is the commit of the server.
+java_s7comm:
+  name: "s7comm-java"
+  repository: "https://github.com/monindo/s7comm-java-server"
+  version: "0.2.2"
+  revision: "db2ae8efe70270737a3b58807827f77f26b648c6"
+  client_revision: "de97b97183e895ef9d96cb96c2e98899b9c3853e"   # monindo/s7comm-java-client
+  common_revision: "3c54633aa0893e92bdd2dd0f8a760b3301f5801e"   # monindo/s7comm-java-common
+  license: "AGPL-3.0-only"
+  roles: [server, client]
+  published: false              # CPU keys and cipher constants in common: ADR 0007
+  note: "Unmodified, compiled with javac from the three commits. Its NOTICE names HarpoS7 and s7commplus-python as sources for S7comm-plus."
+
+# S7comm-plus only.
+python_s7commplus:
+  package: "s7commplus"
+  repository: "https://github.com/gijzelaerr/s7commplus-python"
+  version: "0.11.0"
+  revision: "d8dd2a1546e5238cee3a6fbd71e2dea9536b0ec0"   # tag v0.11.0; the image has the PyPI wheel, pinned by hash
+  license: "MIT"
+  roles: [server, client]
+  published: false              # CPU keys from HarpoS7, dictionaries under LGPL-3.0-or-later: ADR 0007
+  note: "The project's own CPU emulator and client. Data of other projects in the wheel: THIRD_PARTY_NOTICES.md."
+
 base_images:
   # Digests recorded 2026-12-24; Dockerfiles pin these by digest.
   debian_bookworm_slim: "docker.io/library/debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c"
@@ -37,6 +63,9 @@ base_images:
   native_builder: "docker.io/library/debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c"
   native_runtime: "docker.io/library/debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c"
   python_runtime: "docker.io/library/python:3.12-slim-bookworm@sha256:632b142d1919e68b62ff253ce73cec78dc0ea7ae7809f096f50e36311ac3d0b2"
+  plus_python_runtime: "docker.io/library/python:3.13-slim@sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f"
+  java_builder: "docker.io/library/eclipse-temurin:21-jdk-noble@sha256:94b1944cddd1829ecf6adec6f7b0dd9eb8727320d91309cf053ee9429baf5630"
+  java_runtime: "docker.io/library/eclipse-temurin:21-jre-noble@sha256:24993b031606539deb2743c4623a63285995177fcabbf8f99378a241dddab5f7"
 
 tooling:
   go: "1.26"

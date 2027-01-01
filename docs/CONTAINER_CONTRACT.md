@@ -1,10 +1,10 @@
 # Container contract
 
-Contract version **1.2** (`contract_version` in [versions.yaml](../versions.yaml)). It records what the images do today: the independent references `ghcr.io/otfabric/s7comm-interop-native` (Snap7) and `ghcr.io/otfabric/s7comm-interop-python` (python-snap7), and our own `ghcr.io/otfabric/s7comm-interop-otfabric` (go-s7comm server, see [Our own stack](#our-own-stack-otfabric)). Without arguments an image is a server. Since 1.2 the two references are clients too: see [Commands](#commands).
+Contract version **1.3** (`contract_version` in [versions.yaml](../versions.yaml)). It records what the images do today: the independent references `ghcr.io/otfabric/s7comm-interop-native` (Snap7) and `ghcr.io/otfabric/s7comm-interop-python` (python-snap7), and our own `ghcr.io/otfabric/s7comm-interop-otfabric` (go-s7comm server, see [Our own stack](#our-own-stack-otfabric)). Without arguments an image is a server. Since 1.2 the two references are clients too: see [Commands](#commands). Since 1.3 two more images follow it that are built locally and not published: `s7comm-interop-java` and `s7comm-interop-plus-python`, with a suite for [S7comm-plus](#s7comm-plus). Nothing changed for the published images.
 
 ## Commands
 
-Added in 1.2, for the two references. The otfabric image has `version` only.
+Added in 1.2, for the references. The otfabric image has `version` only.
 
 | Command | What it does |
 |---|---|
@@ -25,7 +25,7 @@ A client needs no capability: run it with `--cap-drop ALL`, and `--security-opt 
 | `protection` | | The five words of SZL `0x0232` index 4 |
 | `blocks` | | Block counts by type |
 | `block-list` | `--type OB\|DB\|SDB\|FC\|SFC\|FB\|SFB` | Block numbers, sorted |
-| `block-info` | `--type`, `--number` | Block information. The dates are Snap7's only |
+| `block-info` | `--type`, `--number` | Block information. The dates are those of Snap7 and of the Java client. A field the library does not give is left out |
 | `szl` | `--id`, `--index` (default 0), decimal or `0x` | Record length, record count and the records |
 
 Options of all: `--port` (102), `--rack` (0), `--slot` (2), `--pdu` (480), `--timeout-ms` (5000). The host may be a name; it is resolved to an IPv4 address. No operation writes, except the writes of a fixture; none starts, stops, loads or deletes anything, and none takes a password.
@@ -77,6 +77,17 @@ All roles run as an unprivileged user.
 
 In the references the capability is permitted to the executable, not effective, since 1.2: the server raises it before it binds, a client never does, and the program starts without it. Before 1.2 it was effective, and the kernel refused to start the images without `NET_BIND_SERVICE`. The otfabric image has no file capability, so it needs a runtime that does not reserve port 102, or another `SNAP_INTEROP_PORT`.
 
+## S7comm-plus
+
+Added in 1.3, for the images `java` and `plus-python`.
+
+- **Server.** `SNAP_INTEROP_FIXTURE` is a file of `fixtures/s7commplus/`. The server makes a certificate at each start, and `server_ready` has its SHA-256 as `certificate_sha256`. It takes no password.
+- **Client.** `client plus-run-fixture --fixture FILE --host HOST --pin SHA256HEX [--port 102] [--timeout-ms 5000]` runs the steps of a fixture with the library's own client and prints one document ([plus-client-result-v1](../schemas/plus-client-result-v1.schema.json)). The client refuses a server with another certificate. It reads and never writes. Mount a writable `/tmp`: s7commplus-python needs one.
+- **Outcomes** of a step: `success`, `refused` with the CPU's `returnValue`, `name-unknown`, `certificate-refused`, `client-unsupported`, and the others of a client document. Exit codes are those of the other client operations.
+- **Capabilities** have the prefix `plus.` ([CAPABILITIES.md](CAPABILITIES.md#s7comm-plus)).
+
+The Java image serves both suites: the format of the fixture chooses.
+
 ## Log
 
 One JSON object per line with `timestamp`, `level`, `implementation`, `event`, `fixture_id`, `adapter_version` and event fields. Events include `server_starting`, `server_ready` and `fatal_error`.
@@ -85,7 +96,7 @@ One JSON object per line with `timestamp`, `level`, `implementation`, `event`, `
 
 Of the server role:
 
-| Code | Native | Python | otfabric |
+| Code | Native | Python, java, plus-python | otfabric |
 |---|---|---|---|
 | 0 | clean stop | clean stop | clean stop |
 | 1 | fixture or startup failure | fixture or startup failure, and invalid configuration | fixture or startup failure |

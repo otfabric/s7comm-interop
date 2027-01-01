@@ -1,0 +1,6 @@
+# For make python-test on any platform; the image takes requirements.txt, with hashes.
+s7commplus==0.11.0
+cryptography==51.0.1
+pytest==8.4.1
+ruff==0.12.2
+mypy==1.16.1

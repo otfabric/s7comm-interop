@@ -27,32 +27,26 @@ run_syft() {
 echo "==> source SBOM (repository tree)"
 run_syft dir:. "${OUT}/source.spdx.json" "${OUT}/source.cdx.json"
 
-if docker image inspect "${NATIVE_IMAGE:-s7comm-interop-native:local}" >/dev/null 2>&1; then
-  echo "==> native image SBOM"
+image_sbom() { # <name> <image>
+  if ! docker image inspect "$2" >/dev/null 2>&1; then
+    echo "skip $1 image SBOM (image not present; build with make $1)"
+    return 0
+  fi
+  echo "==> $1 image SBOM"
   # syft needs access to the host docker daemon for local images
   docker run --rm \
     -v /var/run/docker.sock:/var/run/docker.sock \
     -v "${root}/${OUT}:/out" \
     "${SYFT_IMAGE}" \
-    "docker:${NATIVE_IMAGE:-s7comm-interop-native:local}" \
-    -o "spdx-json=/out/native.spdx.json" \
-    -o "cyclonedx-json=/out/native.cdx.json"
-else
-  echo "skip native image SBOM (image not present; build with make native)"
-fi
+    "docker:$2" \
+    -o "spdx-json=/out/$1.spdx.json" \
+    -o "cyclonedx-json=/out/$1.cdx.json"
+}
 
-if docker image inspect "${PYTHON_IMAGE:-s7comm-interop-python:local}" >/dev/null 2>&1; then
-  echo "==> python image SBOM"
-  docker run --rm \
-    -v /var/run/docker.sock:/var/run/docker.sock \
-    -v "${root}/${OUT}:/out" \
-    "${SYFT_IMAGE}" \
-    "docker:${PYTHON_IMAGE:-s7comm-interop-python:local}" \
-    -o "spdx-json=/out/python.spdx.json" \
-    -o "cyclonedx-json=/out/python.cdx.json"
-else
-  echo "skip python image SBOM (image not present; build with make python)"
-fi
+image_sbom native "${NATIVE_IMAGE:-s7comm-interop-native:local}"
+image_sbom python "${PYTHON_IMAGE:-s7comm-interop-python:local}"
+image_sbom java "${JAVA_IMAGE:-s7comm-interop-java:local}"
+image_sbom plus-python "${PLUS_PYTHON_IMAGE:-s7comm-interop-plus-python:local}"
 
 echo "==> copying version manifest"
 cp versions.yaml "${OUT}/versions.yaml"

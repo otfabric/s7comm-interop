@@ -1,0 +1,315 @@
+{
+  "format": "s7comm-interop-plus-fixture",
+  "schemaVersion": "1.0",
+  "id": "structures",
+  "description": "Arrays and structures that the server declares: bounds that start below zero, two dimensions, and structures in structures.",
+  "requires": [
+    "plus.session",
+    "plus.browse",
+    "plus.read",
+    "plus.structures"
+  ],
+  "server": {
+    "device": "1;6ES7 512-1DK01-0AB0 ;V2.9",
+    "accessLevel": 0,
+    "blocks": [
+      {
+        "number": 20,
+        "name": "Plant",
+        "members": [
+          {
+            "name": "Ints",
+            "type": "INT",
+            "bounds": [
+              -1,
+              2
+            ],
+            "value": [
+              1,
+              -2,
+              300,
+              -400
+            ]
+          },
+          {
+            "name": "Matrix",
+            "type": "DINT",
+            "bounds": [
+              1,
+              2,
+              0,
+              1
+            ],
+            "value": [
+              10,
+              -20,
+              30,
+              -70000
+            ]
+          },
+          {
+            "name": "Flags",
+            "type": "BOOL",
+            "bounds": [
+              0,
+              9
+            ],
+            "value": [
+              true,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              false,
+              true
+            ]
+          },
+          {
+            "name": "Pump",
+            "type": "STRUCT",
+            "members": [
+              {
+                "name": "On",
+                "type": "BOOL",
+                "value": true
+              },
+              {
+                "name": "Drive",
+                "type": "STRUCT",
+                "members": [
+                  {
+                    "name": "Speed",
+                    "type": "REAL",
+                    "value": -2.5
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "Valves",
+            "type": "STRUCT",
+            "bounds": [
+              1,
+              2
+            ],
+            "members": [
+              {
+                "name": "Open",
+                "type": "BOOL",
+                "values": [
+                  false,
+                  true
+                ]
+              },
+              {
+                "name": "Code",
+                "type": "WORD",
+                "values": [
+                  1,
+                  12
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "expectations": [
+    {
+      "operation": "browse",
+      "members": [
+        {
+          "name": "Plant.Ints[-1]",
+          "type": "INT"
+        },
+        {
+          "name": "Plant.Ints[0]",
+          "type": "INT"
+        },
+        {
+          "name": "Plant.Ints[1]",
+          "type": "INT"
+        },
+        {
+          "name": "Plant.Ints[2]",
+          "type": "INT"
+        },
+        {
+          "name": "Plant.Matrix[1,0]",
+          "type": "DINT"
+        },
+        {
+          "name": "Plant.Matrix[1,1]",
+          "type": "DINT"
+        },
+        {
+          "name": "Plant.Matrix[2,0]",
+          "type": "DINT"
+        },
+        {
+          "name": "Plant.Matrix[2,1]",
+          "type": "DINT"
+        },
+        {
+          "name": "Plant.Flags[0]",
+          "type": "BOOL"
+        },
+        {
+          "name": "Plant.Flags[1]",
+          "type": "BOOL"
+        },
+        {
+          "name": "Plant.Flags[2]",
+          "type": "BOOL"
+        },
+        {
+          "name": "Plant.Flags[3]",
+          "type": "BOOL"
+        },
+        {
+          "name": "Plant.Flags[4]",
+          "type": "BOOL"
+        },
+        {
+          "name": "Plant.Flags[5]",
+          "type": "BOOL"
+        },
+        {
+          "name": "Plant.Flags[6]",
+          "type": "BOOL"
+        },
+        {
+          "name": "Plant.Flags[7]",
+          "type": "BOOL"
+        },
+        {
+          "name": "Plant.Flags[8]",
+          "type": "BOOL"
+        },
+        {
+          "name": "Plant.Flags[9]",
+          "type": "BOOL"
+        },
+        {
+          "name": "Plant.Pump.On",
+          "type": "BOOL"
+        },
+        {
+          "name": "Plant.Pump.Drive.Speed",
+          "type": "REAL"
+        },
+        {
+          "name": "Plant.Valves[1].Open",
+          "type": "BOOL"
+        },
+        {
+          "name": "Plant.Valves[1].Code",
+          "type": "WORD"
+        },
+        {
+          "name": "Plant.Valves[2].Open",
+          "type": "BOOL"
+        },
+        {
+          "name": "Plant.Valves[2].Code",
+          "type": "WORD"
+        }
+      ]
+    },
+    {
+      "operation": "read",
+      "values": [
+        {
+          "name": "Plant.Ints[-1]",
+          "type": "INT",
+          "value": 1
+        },
+        {
+          "name": "Plant.Ints[0]",
+          "type": "INT",
+          "value": -2
+        },
+        {
+          "name": "Plant.Ints[1]",
+          "type": "INT",
+          "value": 300
+        },
+        {
+          "name": "Plant.Ints[2]",
+          "type": "INT",
+          "value": -400
+        },
+        {
+          "name": "Plant.Matrix[1,1]",
+          "type": "DINT",
+          "value": -20
+        },
+        {
+          "name": "Plant.Matrix[2,1]",
+          "type": "DINT",
+          "value": -70000
+        },
+        {
+          "name": "Plant.Flags[0]",
+          "type": "BOOL",
+          "value": true
+        },
+        {
+          "name": "Plant.Flags[1]",
+          "type": "BOOL",
+          "value": false
+        },
+        {
+          "name": "Plant.Flags[9]",
+          "type": "BOOL",
+          "value": true
+        },
+        {
+          "name": "Plant.Pump.On",
+          "type": "BOOL",
+          "value": true
+        },
+        {
+          "name": "Plant.Pump.Drive.Speed",
+          "type": "REAL",
+          "value": -2.5
+        },
+        {
+          "name": "Plant.Valves[1].Open",
+          "type": "BOOL",
+          "value": false
+        },
+        {
+          "name": "Plant.Valves[2].Open",
+          "type": "BOOL",
+          "value": true
+        },
+        {
+          "name": "Plant.Valves[2].Code",
+          "type": "WORD",
+          "value": 12
+        }
+      ]
+    },
+    {
+      "operation": "read",
+      "values": [
+        {
+          "name": "Plant.Ints",
+          "type": "INT",
+          "value": [
+            1,
+            -2,
+            300,
+            -400
+          ]
+        }
+      ]
+    }
+  ]
+}

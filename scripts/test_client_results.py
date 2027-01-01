@@ -77,6 +77,17 @@ class Results(unittest.TestCase):
         self.assertIn("stale waiver", interop_result.problems(doc)[0])
 
 
+class Roles(unittest.TestCase):
+    def test_clients_and_servers_can_differ(self):
+        with tempfile.TemporaryDirectory() as d:
+            doc = cr.convert(d, "2026-12-30T00:00:00Z", "x", {"native": None, "python": None, "java": None}, ["basic-db"], ["szl"], {},
+                             clients=["native", "python", "java"], servers=["python"])
+        self.assertEqual([r["id"] for r in doc["results"]],
+                         ["client.%s.python.basic-db" % c for c in ("native", "python", "java")]
+                         + ["agreement.python.szl" + s for s in ("", ".native-java", ".python-java")])
+        self.assertEqual({r["outcome"] for r in doc["results"]}, {"infra-error"})
+
+
 class Agreement(unittest.TestCase):
     def outcome(self, native, python):
         _, by_id = convert({}, {"szl": {"native": native, "python": python}})
@@ -110,7 +121,7 @@ class Lists(unittest.TestCase):
         operations = {r[0] for r in cr.rows(cr.ROOT / "tests" / "client-operations.tsv")}
         for rid, k in known.items():
             suite, *_, last = rid.split(".")
-            self.assertIn(last, cases if suite == "client" else operations, rid)
+            self.assertIn(last if suite == "client" else rid.split(".")[2], cases if suite == "client" else operations, rid)
             self.assertTrue(k["evidence"].startswith("https://") and k["note"], rid)
 
 

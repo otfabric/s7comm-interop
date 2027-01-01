@@ -65,6 +65,32 @@ In a report, such a step's `bytesHex` and `wantHex` sum up the items
 (`success:0102;address-out-of-range`), the PDU size (`pdu=480`) or the
 counts (`DB=3,FB=0`), and `items` has each item's outcome.
 
+## S7comm-plus fixtures
+
+`fixtures/s7commplus/<id>.json` has a format of its own
+([schema](../fixtures/schema/plus-fixture.schema.json)): blocks and tags with names,
+types and values, and what a client must find. They are not compiled, because a
+client reads them by name. `make validate` checks them, and `make plus-interop` runs
+each with every client against every server.
+
+| ID | What it covers |
+| --- | --- |
+| `session` | The device, the certificate, the access level, the blocks, reads, a certificate that is not the expected one, a new connection, four clients at once |
+| `scalars` | Every type that both references can declare |
+| `structures` | Arrays (a bound below zero, two dimensions) and structures in structures |
+| `text-arrays` | An array of texts |
+| `areas` | Tags in markers, inputs and outputs |
+| `recorded-structures` | The recorded types of a CPU, replayed. The values are made up |
+| `other-blocks` | Blocks that are no data blocks: a list leaves them out |
+| `access-refused` | Access level 4, a client without a password |
+| `type-by-number` | One type asked for by its number, not with all types |
+
+`scripts/plus-interop.sh` also asks each server for a session without TLS, which a
+server of this suite should end (`plus-tls.<server>.without-tls`).
+
+The recording is `fixtures/s7commplus/recordings/types_structures.json`, from
+s7commplus-python, under its [MIT licence](../fixtures/s7commplus/recordings/LICENSE).
+
 ## Invalid fixtures (compiler / schema gate)
 
 These must **fail** `fixturectl validate` (used by `make test`):
@@ -97,7 +123,7 @@ fails the run. A step with items (a multi-item job) is waived item by item:
 each failing item needs its own row, `<step>.<item>`, with that item's
 outcome, every other item of the step must pass, and a failure of the job
 itself is never waived. Entries are classified differences, not bugs, each explained in
-[COMPATIBILITY.md](COMPATIBILITY.md). The references have no entry.
+[COMPATIBILITY.md](COMPATIBILITY.md). The published references have no entry.
 
 ## Fixture example
 

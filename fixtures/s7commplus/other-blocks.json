@@ -1,0 +1,78 @@
+{
+  "format": "s7comm-interop-plus-fixture",
+  "schemaVersion": "1.0",
+  "id": "other-blocks",
+  "description": "A program with blocks that are no data blocks. A list of the data blocks leaves them out.",
+  "requires": [
+    "plus.session",
+    "plus.block-list",
+    "plus.other-blocks"
+  ],
+  "server": {
+    "device": "1;6ES7 512-1DK01-0AB0 ;V2.9",
+    "accessLevel": 0,
+    "blocks": [
+      {
+        "number": 1,
+        "name": "Motor",
+        "members": [
+          {
+            "name": "Running",
+            "type": "BOOL",
+            "value": true
+          },
+          {
+            "name": "Speed",
+            "type": "INT",
+            "value": -1234
+          }
+        ]
+      }
+    ],
+    "otherBlocks": [
+      {
+        "object": "8A120001",
+        "class": 2578,
+        "name": "Drive",
+        "number": 1
+      },
+      {
+        "object": "8A130007",
+        "class": 2579,
+        "name": "Übertrag",
+        "number": 7
+      },
+      {
+        "object": "8A990001",
+        "class": 4711,
+        "name": "Other"
+      }
+    ]
+  },
+  "expectations": [
+    {
+      "operation": "list-blocks",
+      "blocks": [
+        {
+          "number": 1,
+          "name": "Motor"
+        }
+      ]
+    },
+    {
+      "operation": "read",
+      "values": [
+        {
+          "name": "Motor.Running",
+          "type": "BOOL",
+          "value": true
+        },
+        {
+          "name": "Motor.Speed",
+          "type": "INT",
+          "value": -1234
+        }
+      ]
+    }
+  ]
+}

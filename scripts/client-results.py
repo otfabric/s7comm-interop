@@ -3,14 +3,17 @@
 """Turn the documents of scripts/interop-clients.sh into interop-result-v1.
 
     scripts/client-results.py <reports dir> <started> <reproduce command>
-        <adapter>=<image>,... <fixture>...
+        <adapter>=<image>,... [--clients <adapter>,...] [--servers <adapter>,...] <fixture>...
 
-Results, with <client> and <server> the adapter names:
+Without --clients and --servers every adapter is both. Results, with <client>
+and <server> the adapter names:
 
   client.<client>.<server>.<fixture>   what the client saw, judged by
                                        interop-probe against the fixture
-  agreement.<server>.<operation>       every client saw the same in the
-                                       answers of one server
+  agreement.<server>.<operation>       the first two clients saw the same in
+                                       the answers of one server
+  agreement.<server>.<operation>.<a>-<b>
+                                       the same for each other pair of clients
 
 The agreement compares outcomes and, of a success, the fields every client
 reports. It is evidence for the decoding of the clients, not of the values a
@@ -21,6 +24,7 @@ reproduces fails the run. Without operations (one fixture) nothing is compared.
 
 import csv
 import importlib.util
+import itertools
 import json
 import sys
 from pathlib import Path
@@ -103,8 +107,8 @@ def differences(docs):
     return out
 
 
-def agreement_result(reports, clients, server, operation):
-    res = {"id": "agreement.%s.%s" % (server, operation), "suite": "agreement", "feature": operation, "durationMs": 0,
+def agreement_result(reports, clients, server, operation, suffix=""):
+    res = {"id": "agreement.%s.%s%s" % (server, operation, suffix), "suite": "agreement", "feature": operation, "durationMs": 0,
            "roles": dict({"client-%s" % "abcdefgh"[i]: c for i, c in enumerate(clients)}, server=server),
            "evidence": ["%s/%s-%s/op-%s.json" % (reports, c, server, operation) for c in clients]}
     paths = {c: Path(reports) / ("%s-%s" % (c, server)) / ("op-%s.json" % operation) for c in clients}
@@ -124,14 +128,20 @@ def agreement_result(reports, clients, server, operation):
     return res
 
 
-def convert(reports, started, reproduce, images, fixtures, operations, known, run=None):
+def convert(reports, started, reproduce, images, fixtures, operations, known, run=None, clients=None, servers=None):
+    clients, servers = clients or list(images), servers or list(images)
+    results = [fixture_result(reports, c, s, f) for s in servers for c in clients for f in fixtures]
+    for pair in itertools.combinations(clients, 2):
+        suffix = "" if list(pair) == clients[:2] else ".%s-%s" % pair
+        results += [agreement_result(reports, pair, s, o, suffix) for s in servers for o in operations]
+    return finish(results, started, reproduce, images, known, run)
+
+
+def finish(results, started, reproduce, images, known, run=None):
+    """The interop-result-v1 document of a run, with its known differences marked."""
     text = (ROOT / "versions.yaml").read_text()
     refs = report_to_results.references(text)
     kwargs = {"run": run} if run else {}
-    adapters = list(images)
-    results = [fixture_result(reports, c, s, f) for s in adapters for c in adapters for f in fixtures]
-    if len(adapters) > 1:
-        results += [agreement_result(reports, adapters, s, o) for s in adapters for o in operations]
     ran = {r["id"] for r in results}
     waivers = [k for rid, k in known.items() if rid in ran]
     for res in results:
@@ -157,11 +167,16 @@ def main(argv):
         print(__doc__, file=sys.stderr)
         return 2
     reports, started, reproduce, images, fixtures = argv[0], argv[1], argv[2], argv[3], argv[4:]
+    roles = {"--clients": None, "--servers": None}
+    while fixtures and fixtures[0] in roles:
+        roles[fixtures[0]] = fixtures[1].split(",")
+        fixtures = fixtures[2:]
     images = dict(part.partition("=")[::2] for part in images.split(","))
     all_fixtures = [r[0] for r in rows(ROOT / "tests" / "cases.tsv")]
     operations = [r[0] for r in rows(ROOT / "tests" / "client-operations.tsv")] if fixtures == all_fixtures else []
     known = load_known(ROOT / "tests" / "known-client-differences.tsv")
-    doc = convert(reports, started, reproduce, images, fixtures, operations, known)
+    doc = convert(reports, started, reproduce, images, fixtures, operations, known,
+                  clients=roles["--clients"], servers=roles["--servers"])
     path = str(Path(reports) / "results.json")
     interop_result.write(path, doc)
     bad = interop_result.schema_errors(doc) + interop_result.problems(doc)

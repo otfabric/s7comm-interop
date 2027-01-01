@@ -61,13 +61,19 @@ require_dir tooling/fixturectl
 require_dir tooling/interop-probe
 require_dir adapters/native/src
 require_dir adapters/python/snap7_interop_server
+require_dir adapters/java/src
+require_dir adapters/plus-python/s7plus_interop
+require_dir fixtures/s7commplus
 require_dir own/go-s7comm
 require_dir reports
 require_file tests/cases.tsv
 require_file tests/known-differences.tsv
 require_file tests/client-operations.tsv
 require_file tests/known-client-differences.tsv
+require_file tests/known-plus-differences.tsv
 require_file schemas/client-result-v1.schema.json
+require_file schemas/plus-client-result-v1.schema.json
+require_file fixtures/schema/plus-fixture.schema.json
 require_file schemas/capabilities-v1.schema.json
 require_file REQUIREMENTS.md
 require_file licenses/LGPL-3.0.txt
@@ -84,6 +90,9 @@ require_file scripts/lib.sh
 require_file scripts/smoke.sh
 require_file scripts/interop.sh
 require_file scripts/interop-clients.sh
+require_file scripts/plus-smoke.sh
+require_file scripts/plus-interop.sh
+require_file scripts/plus-results.py
 require_file scripts/retry.sh
 require_file scripts/check-versions.sh
 require_file scripts/validate-fixtures.py
@@ -92,6 +101,8 @@ require_file adapters/native/CMakeLists.txt
 require_file adapters/python/snap7_interop_server/main.py
 require_file adapters/python/requirements.txt
 require_file adapters/python/tests/test_no_native_lib.py
+require_file adapters/java/LICENSE
+require_file adapters/plus-python/requirements.txt
 
 echo "==> checking ADRs"
 for adr in \
@@ -100,7 +111,8 @@ for adr in \
   docs/adr/0003-independent-server-implementations.md \
   docs/adr/0004-normalized-error-categories.md \
   docs/adr/0005-independent-repository-probe.md \
-  docs/adr/0006-client-role.md
+  docs/adr/0006-client-role.md \
+  docs/adr/0007-s7commplus-suite.md
 do
   require_file "${adr}"
 done
@@ -112,6 +124,8 @@ require_file docs/go-s7comm-coverage.md
 require_file docs/README.md
 require_file adapters/native/README.md
 require_file adapters/python/README.md
+require_file adapters/java/README.md
+require_file adapters/plus-python/README.md
 
 echo "==> checking versions.yaml upstream pins"
 if grep -Eq 'revision: "30f37da3114024a71ba93f7fd855c680b97a406f"' versions.yaml; then
@@ -148,6 +162,8 @@ fi
 echo "==> checking Dockerfiles exist"
 require_file adapters/native/Dockerfile
 require_file adapters/python/Dockerfile
+require_file adapters/java/Dockerfile
+require_file adapters/plus-python/Dockerfile
 
 echo "==> checking compose service names"
 if grep -Eq '^[[:space:]]+native:' compose.yaml && grep -Eq '^[[:space:]]+python:' compose.yaml; then

@@ -1,0 +1,45 @@
+{
+  "format": "s7comm-interop-plus-fixture",
+  "schemaVersion": "1.0",
+  "id": "access-refused",
+  "description": "A server with the access level 4, no access without a password, and a client without one.",
+  "requires": [
+    "plus.session",
+    "plus.access-level"
+  ],
+  "server": {
+    "device": "1;6ES7 512-1DK01-0AB0 ;V2.9",
+    "accessLevel": 4,
+    "blocks": [
+      {
+        "number": 1,
+        "name": "Motor",
+        "members": [
+          {
+            "name": "Running",
+            "type": "BOOL",
+            "value": true
+          },
+          {
+            "name": "Speed",
+            "type": "INT",
+            "value": -1234
+          }
+        ]
+      }
+    ]
+  },
+  "expectations": [
+    {
+      "operation": "session"
+    },
+    {
+      "operation": "access-level",
+      "access": "none"
+    },
+    {
+      "operation": "list-blocks",
+      "outcome": "refused"
+    }
+  ]
+}

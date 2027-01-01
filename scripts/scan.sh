@@ -47,6 +47,8 @@ scan_image() {
 
 scan_image "${NATIVE_IMAGE:-s7comm-interop-native:local}" native
 scan_image "${PYTHON_IMAGE:-s7comm-interop-python:local}" python
+scan_image "${JAVA_IMAGE:-s7comm-interop-java:local}" java
+scan_image "${PLUS_PYTHON_IMAGE:-s7comm-interop-plus-python:local}" plus-python
 
 echo "Scan reports under ${OUT}/"
 ls -la "${OUT}"
