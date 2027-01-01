@@ -34,7 +34,7 @@ access settings: do not repeat the run for it.
 
 ## v0.12.0
 
-**Date:** unreleased
+**Date:** 2027-01-02
 **Previous release:** v0.11.0
 
 ### Summary
