@@ -377,6 +377,37 @@
       }
     },
     {
+      "$comment": "The library of the java adapter does not give sbbLength. Every other client has to.",
+      "if": {
+        "properties": {
+          "operation": {
+            "const": "block-info"
+          },
+          "outcome": {
+            "const": "success"
+          },
+          "implementation": {
+            "properties": {
+              "name": {
+                "not": {
+                  "const": "java"
+                }
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "result": {
+            "required": [
+              "sbbLength"
+            ]
+          }
+        }
+      }
+    },
+    {
       "if": {
         "properties": {
           "operation": {

@@ -8,7 +8,8 @@ tests/cases.tsv must name every canonical fixture once, with the capability
 tokens the fixture requires, and a compiled golden must exist for each.
 tests/known-differences.tsv rows must name a listed fixture, an existing step and an
 outcome interop-probe reports, with an http(s) evidence URL. The two lists of
-the client role must name existing results and operations. The fixtures
+the client role must name existing results and operations, and so must
+tests/expected-unsupported.tsv, with one entry for a result at most. The fixtures
 themselves are validated by fixturectl (make test, make fixtures-check).
 """
 
@@ -72,7 +73,27 @@ def problems(root=ROOT):
             out.append("known-differences.tsv: %s %s: unknown outcome %s" % (adapter, fid, outcome))
         if not evidence.startswith(("https://", "http://")):
             out.append("known-differences.tsv: %s %s: evidence is not a URL" % (adapter, fid))
-    return out + client_problems(root, seen) + plus_problems(root)
+    return out + client_problems(root, seen) + plus_problems(root) + expected_problems(root, seen)
+
+
+def expected_problems(root, cases):
+    """The list of the results that are unsupported on purpose."""
+    out, seen = [], []
+    name = "expected-unsupported.tsv"
+    plus = {p.stem for p in (root / "fixtures" / "s7commplus").glob("*.json")}
+    adapters = {p.name for p in (root / "adapters").iterdir()} | {"*"}
+    for row in rows(root / "tests" / name):
+        if len(row) != 3 or not all(row):
+            out.append("%s: %r: want 3 tab-separated columns" % (name, row))
+            continue
+        parts = row[0].split(".")
+        if len(parts) != 4 or parts[3] not in {"client": cases, "plus": plus}.get(parts[0], ()) or not set(parts[1:3]) <= adapters:
+            out.append("%s: %s is not a result of an interop run" % (name, row[0]))
+        for other in seen:
+            if len(other) == len(parts) and all(a == b or "*" in (a, b) for a, b in zip(other, parts)):
+                out.append("%s: %s and %s are for the same result" % (name, ".".join(other), row[0]))
+        seen.append(parts)
+    return out
 
 
 def client_problems(root, cases):

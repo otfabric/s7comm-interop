@@ -94,7 +94,7 @@ services:
       SNAP_INTEROP_LOG_FORMAT: json
       SNAP_INTEROP_STATE_PATH: /run/snap-interop/state.json
     ports:
-      - "4102:102"
+      - "127.0.0.1:4102:102"
     volumes:
       - ./fixtures/s7commplus:/fixtures:ro
     read_only: true
@@ -127,7 +127,7 @@ services:
       SNAP_INTEROP_LOG_FORMAT: json
       SNAP_INTEROP_STATE_PATH: /run/snap-interop/state.json
     ports:
-      - "5102:102"
+      - "127.0.0.1:5102:102"
     volumes:
       - ./fixtures/s7commplus:/fixtures:ro
     read_only: true

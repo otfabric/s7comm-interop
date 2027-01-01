@@ -71,6 +71,7 @@ require_file tests/known-differences.tsv
 require_file tests/client-operations.tsv
 require_file tests/known-client-differences.tsv
 require_file tests/known-plus-differences.tsv
+require_file tests/expected-unsupported.tsv
 require_file schemas/client-result-v1.schema.json
 require_file schemas/plus-client-result-v1.schema.json
 require_file fixtures/schema/plus-fixture.schema.json

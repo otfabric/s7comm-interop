@@ -1,0 +1,24 @@
+# The results that are unsupported on purpose, for scripts/plus-interop.sh and
+# scripts/interop-clients.sh. unsupported means that a server does not declare what a
+# fixture requires, or that the library of a client has no way to do a step.
+#
+# Without this list a capability that disappears would only turn a pass into
+# unsupported, which fails nothing. So a run fails on an unsupported result that is
+# not here or has another reason, and on one that is here and is no longer unsupported.
+# Only the results of a run count: one fixture or one pair needs the same list.
+#
+# Columns, separated by tabs:
+#   1  id: the result ID in results.json. "*" stands for every adapter
+#   2  the exact reason
+#   3  why
+client.python.*.multi-item-read	step 0 multi-read: read_multi_vars puts only byte items into one job	python-snap7 has no call for one job of these items with an outcome for each (operation.multi-item)
+client.python.*.multi-item-read-only	step 0 multi-write: write_multi_vars sends one job per item; the steps after it are not judged	python-snap7 has no call for one job of these items with an outcome for each (operation.multi-item)
+client.python.*.multi-item-write	step 0 multi-write: write_multi_vars sends one job per item; the steps after it are not judged	python-snap7 has no call for one job of these items with an outcome for each (operation.multi-item)
+client.python.*.word-lengths	step 12 multi-read: read_multi_vars puts only byte items into one job	python-snap7 has no call for one job of these items with an outcome for each (operation.multi-item)
+client.java.*.word-lengths	step 0 read: the library asks for octets of every type, and never with the word length char; the steps after it are not judged	s7comm-java-client asks for octets, whatever the type (operation.word-length)
+plus.*.java.other-blocks	the server does not declare plus.other-blocks	s7comm-java-server shows data blocks only
+plus.*.java.recorded-structures	the server does not declare plus.recorded-types	s7comm-java-server takes declared types, and replays none
+plus.java.*.type-by-number	step 0 type-by-number: the library asks for all types at once, never for one	s7comm-java-client always asks for all types together
+plus.*.plus-python.areas	the server does not declare plus.areas	the emulator has data blocks only
+plus.*.plus-python.structures	the server does not declare plus.structures	the emulator has arrays and structures from a recording only
+plus.*.plus-python.text-arrays	the server does not declare plus.structures	the emulator has arrays and structures from a recording only

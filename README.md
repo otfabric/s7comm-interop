@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/otfabric/s7comm-interop/actions/workflows/ci.yml/badge.svg)](https://github.com/otfabric/s7comm-interop/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![adapters/java: AGPL-3.0-only](https://img.shields.io/badge/adapters%2Fjava-AGPL--3.0--only-blue.svg)](adapters/java/LICENSE)
 [![Latest Release](https://img.shields.io/github/v/release/otfabric/s7comm-interop?label=release)](https://github.com/otfabric/s7comm-interop/releases)
 [![Platforms](https://img.shields.io/badge/platforms-linux%2Famd64%20%7C%20linux%2Farm64-informational)](#published-images-ghcr)
 [![Go](https://img.shields.io/badge/Go-1.26-00ADD8?logo=go&logoColor=white)](versions.yaml)
@@ -128,7 +129,7 @@ To test a client of your own, start a server and give your client the
 `certificate_sha256` of its `server_ready` line:
 
 ```bash
-docker run --rm -p 4102:102 --read-only \
+docker run --rm -p 127.0.0.1:4102:102 --read-only \
   --tmpfs /tmp --tmpfs /run/snap-interop:uid=10001,gid=10001,mode=0755 \
   --cap-drop ALL --cap-add NET_BIND_SERVICE \
   -v "$PWD/fixtures/s7commplus:/fixtures:ro" \
@@ -379,6 +380,11 @@ Published tags must not move. Prefer digest pins downstream.
 
 These servers are **test infrastructure only**. Do not expose them to untrusted
 networks. Do not bind host port 102 in examples.
+
+The repository is under the MIT licence ([LICENSE](LICENSE)), except
+[`adapters/java/`](adapters/java/README.md), which is under AGPL-3.0-only
+([LICENSE](adapters/java/LICENSE)) as the libraries that it links to. Its image is not
+published: who gives it to others has to meet the AGPL.
 
 The repository pins base images by digest, generates SBOMs (`make sbom`), scans
 images (`make scan`), and excludes Siemens proprietary assets. See

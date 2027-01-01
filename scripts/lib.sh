@@ -92,6 +92,10 @@ run_client() {
     "$(image_of "${client}")" client "$@" --host 127.0.0.1 </dev/null >"${doc}" 2>"${doc%.json}.log"
 }
 
+print_capabilities() { # <adapter>
+  "${DOCKER}" run --rm --platform="${BUILD_PLATFORM}" --cap-drop ALL "$(image_of "$1")" print-capabilities
+}
+
 stop_server() { "${DOCKER}" rm -f "$1" >/dev/null 2>&1 || true; }
 
 cleanup() {

@@ -48,11 +48,13 @@ S7comm-plus over TLS gets a suite of its own, with two references that are both 
 - **The adapter `plus-python`**: the emulator and the client of s7commplus-python 0.11.0.
 - **What this is evidence for**: both are software and no controller, and they share sources for S7comm-plus. [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md#s7comm-plus) says what is shared, what is likely their own, and what is unknown.
 - **Upstream checks** for both, in the daily Upstream workflow.
+- **`tests/expected-unsupported.tsv`**: the results of `make plus-interop` and `make interop-clients` that are `unsupported` on purpose.
 
 ### Changed
 
-- **Contract 1.3.** Additions only: the S7comm-plus part, and a field of `block-info` that a library does not give may be missing. The published images do not change their answers.
+- **Contract 1.3.** Additions only: the S7comm-plus part, and the java adapter may leave out `sbbLength` of `block-info`, which its library does not give. The published images do not change their answers.
 - `make interop` and `make interop-clients` also run the Java adapter. The result IDs of the two published references are the same; agreement with a third client has IDs of its own, `agreement.<server>.<operation>.<a>-<b>`.
+- `make interop-clients` fails on an `unsupported` result that is not expected: when the client declares every token of the fixture, when `tests/expected-unsupported.tsv` does not list it with that reason, and when a listed result is no longer `unsupported`. Until now a capability that disappeared turned a pass into `unsupported`, and the run stayed green. No result of the two published references changes.
 
 ### Fixed
 

@@ -38,6 +38,7 @@ def test_session(session: list[str], capsys: pytest.CaptureFixture[str]) -> None
     outcomes = {s["operation"]: s["outcome"] for s in doc["steps"]}
     assert outcomes.pop("wrong-certificate") == "certificate-refused"
     assert set(outcomes.values()) == {"success"}
+    assert doc["steps"][0]["tlsVersion"] in ("TLSv1.2", "TLSv1.3")
     assert doc["steps"][1]["access"] == "full"
     assert [v["value"] for v in doc["steps"][3]["values"]] == [True, -1234]
 

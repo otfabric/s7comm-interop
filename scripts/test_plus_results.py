@@ -17,6 +17,7 @@ pr = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(pr)
 
 PIN = "ab" * 32
+DECLARED = {"plus.session", "plus.access-level", "plus.block-list", "plus.browse", "plus.read"}
 FIXTURE = {"id": "f", "requires": ["plus.read"], "server": {"device": "1;X ;V2.9"}, "expectations": [
     {"operation": "session"},
     {"operation": "access-level", "access": "full"},
@@ -31,9 +32,10 @@ FIXTURE = {"id": "f", "requires": ["plus.read"], "server": {"device": "1;X ;V2.9
 
 def document():
     read = [{"name": "A.b", "outcome": "success", "value": True}]
-    steps = [{"device": "1;X;V2.9", "certificateSha256": PIN}, {"access": "full"}, {"blocks": [{"number": 1, "name": "A"}]},
+    steps = [{"device": "1;X;V2.9", "certificateSha256": PIN, "tlsVersion": "TLSv1.3"}, {"access": "full"}, {"blocks": [{"number": 1, "name": "A"}]},
              {"members": [{"name": "A.b", "type": "BOOL"}]}, {"values": read + [{"name": "A.no", "outcome": "name-unknown"}]},
-             {"outcome": "certificate-refused"}, {"clients": [read, read]}, {}]
+             {"outcome": "certificate-refused", "error": "it is " + ":".join([PIN[:2].upper()] * 32)}, {"clients": [read, read]},
+             {"type": "0x92000002", "answerOctets": 152}]
     return {"schemaVersion": "1.0", "document": "plus-client-result", "operation": "plus-run-fixture", "fixture": "f",
             "implementation": {"name": "c", "adapterVersion": "0", "upstream": "x", "upstreamVersion": "1", "independentEngine": True},
             "target": {"host": "h", "port": 102}, "outcome": "success",
@@ -42,18 +44,22 @@ def document():
 
 
 class Judge(unittest.TestCase):
-    def changed(self, index, **fields):
+    def changed(self, step, **fields):
         doc = document()
-        doc["steps"][index].update(fields)
-        return pr.judge(FIXTURE, doc, PIN)
+        doc["steps"][step].update(fields)
+        return pr.judge(FIXTURE, doc, PIN, DECLARED)
 
     def test_all_as_expected(self):
-        self.assertEqual(pr.judge(FIXTURE, document(), PIN), ("pass", ""))
+        self.assertEqual(pr.judge(FIXTURE, document(), PIN, DECLARED), ("pass", ""))
 
     def test_every_step_can_fail(self):
         for index, fields, want in (
                 (0, {"certificateSha256": "cd" * 32}, "the certificate"),
                 (0, {"device": "1;Y;V2.9"}, "device"),
+                (0, {"tlsVersion": "TLSv1"}, 'TLS version "TLSv1"'),
+                (0, {"tlsVersion": ""}, "TLS version"),
+                (1, {"operation": "browse"}, "the client reports step 1 browse"),
+                (1, {"index": 2}, "the client reports step 2 access-level"),
                 (1, {"access": "none"}, "access none, want full"),
                 (2, {"blocks": []}, "no DB1 A"),
                 (2, {"blocks": [{"number": 1, "name": "A"}] * 2}, "listed twice"),
@@ -63,8 +69,13 @@ class Judge(unittest.TestCase):
                  "A.b: 1, want true"),
                 (4, {"values": [{"name": "A.b", "outcome": "success", "value": True}, {"name": "A.no", "outcome": "success", "value": 0}]},
                  "A.no: success, want name-unknown"),
+                (4, {"values": [{"name": "A.no", "outcome": "success", "value": True}, {"name": "A.b", "outcome": "name-unknown"}]},
+                 "A.b: the client names A.no; A.no: the client names A.b"),
                 (5, {"outcome": "success"}, "success, want certificate-refused"),
+                (5, {"error": "handshake failure: no shared cipher"}, "the error does not name the certificate"),
                 (6, {"clients": []}, "0 clients"),
+                (7, {"answerOctets": 0}, "the answer is empty"),
+                (7, {"type": "0x00000000"}, "no type number"),
                 (7, {"outcome": "refused", "returnValue": "0x8020AB001992FFF4"}, "refused 0x8020AB001992FFF4, want success")):
             status, reason = self.changed(index, **fields)
             self.assertEqual(status, "fail", fields)
@@ -76,14 +87,29 @@ class Judge(unittest.TestCase):
         doc = document()
         doc["steps"][7].update(cannot)
         doc["steps"][1]["access"] = "none"
-        self.assertEqual(pr.judge(FIXTURE, doc, PIN)[0], "fail")
+        self.assertEqual(pr.judge(FIXTURE, doc, PIN, DECLARED)[0], "fail")
 
-    def test_no_session_and_missing_steps_fail(self):
+    def test_a_client_can_do_what_it_declares(self):
+        for index, e in enumerate(FIXTURE["expectations"]):
+            doc = document()
+            doc["steps"][index] = {"index": index, "operation": e["operation"], "outcome": "client-unsupported", "error": "no call"}
+            status, reason = pr.judge(FIXTURE, doc, PIN, DECLARED | {"plus.type-by-number"})
+            self.assertEqual((status, reason), ("fail", "step %d %s: client-unsupported, and the client declares %s: no call"
+                                                % (index, e["operation"], pr.TOKENS[e["operation"]])))
+            self.assertEqual(pr.judge(FIXTURE, doc, PIN, set())[0], "unsupported")
+
+    def test_a_certificate_error_without_a_known_certificate_proves_nothing(self):
+        self.assertEqual(pr.judge(FIXTURE, document(), None, DECLARED)[0], "fail")
+        self.assertEqual(pr.judge(FIXTURE, document(), "", DECLARED)[0], "fail")
+
+    def test_no_session_and_another_number_of_steps_fail(self):
         doc = document()
-        doc["steps"].pop()
-        self.assertEqual(pr.judge(FIXTURE, doc, PIN), ("fail", "step 7 type-by-number: not run"))
+        doc["steps"].append(dict(doc["steps"][0], index=8))
+        self.assertEqual(pr.judge(FIXTURE, doc, PIN, DECLARED), ("fail", "9 steps, the fixture has 8"))
+        doc["steps"] = doc["steps"][:7]
+        self.assertEqual(pr.judge(FIXTURE, doc, PIN, DECLARED), ("fail", "step 7 type-by-number: not run"))
         doc.update(outcome="timeout", steps=[])
-        self.assertEqual(pr.judge(FIXTURE, doc, PIN), ("fail", "no session: timeout"))
+        self.assertEqual(pr.judge(FIXTURE, doc, PIN, DECLARED), ("fail", "no session: timeout"))
 
     def test_an_unknown_operation_never_passes(self):
         self.assertEqual(pr.step_problems({"operation": "new"}, {"outcome": "success"}, "", PIN), ["no rule for new"])
@@ -102,7 +128,7 @@ class Results(unittest.TestCase):
                 (folder / "f.json").write_text(json.dumps(doc))
             line = {"event": "server_ready", "certificate_sha256": PIN} if ready else {"event": "fatal_error"}
             (folder / "f.server.log").write_text("a line that is no JSON\n" + json.dumps(line) + "\n")
-            return pr.fixture_result(d, "c", "s", FIXTURE, {"server": list(tokens)})
+            return pr.fixture_result(d, "c", "s", FIXTURE, {"s": {"server": list(tokens)}, "c": {"client": sorted(DECLARED)}})
 
     def test_outcomes(self):
         self.assertEqual(self.result(document())["outcome"], "pass")
@@ -111,10 +137,18 @@ class Results(unittest.TestCase):
         self.assertEqual(self.result(document(), tokens=())["reason"], "the server does not declare plus.read")
 
     def test_the_answer_without_tls(self):
-        for answer, want in (("closed", "pass"), ("a reply of S7comm-plus", "fail"), (None, "infra-error")):
+        refused = {"event": "security_refused", "detail": "a client without TLS; see x"}
+        for answer, line, want in (("closed", refused, "pass"), ("closed", dict(refused, detail="wrong password"), "fail"),
+                                   ("closed", {"event": "server_ready"}, "fail"), ("closed", None, "fail"),
+                                   ("a reply of S7comm-plus", refused, "fail"), (None, refused, "infra-error")):
             with tempfile.TemporaryDirectory() as d:
+                if line:
+                    (Path(d) / "s.without-tls.server.log").write_text(json.dumps(line))
                 (Path(d) / "s.without-tls.json").write_text(json.dumps({"answer": answer} if answer else {"connected": False}))
-                self.assertEqual(pr.tls_result(d, "s")["outcome"], want)
+                res = pr.tls_result(d, "s")
+                self.assertEqual(res["outcome"], want)
+                if want == "pass":
+                    self.assertEqual(res["reason"], "closed, and the library logs: a client without TLS; see x")
 
     def asked(self, replies):
         """without_tls against a server that sends one reply for each frame, and then closes."""
@@ -145,6 +179,7 @@ class Lists(unittest.TestCase):
     def test_every_fixture_operation_has_a_rule(self):
         for path in pr.FIXTURES.glob("*.json"):
             for e in json.loads(path.read_text(encoding="utf-8"))["expectations"]:
+                self.assertIn(e["operation"], pr.TOKENS, path.name)
                 seen = {"outcome": "success", "certificateSha256": "", "device": "", "access": "", "blocks": [], "members": [], "values": [], "clients": []}
                 self.assertNotIn("no rule for", str(pr.step_problems(e, dict(seen, outcome=e.get("outcome", "success")), "", "")), path.name)
 

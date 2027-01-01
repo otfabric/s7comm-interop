@@ -22,14 +22,20 @@ AGPL-3.0-only.
 - **One image for one implementation.** `s7comm-interop-java` serves both
   suites and the format of the fixture chooses. `s7comm-interop-plus-python` is
   not `s7comm-interop-python`: that is python-snap7, another library.
-- **Built where the tests run, not published** (`published: false`). Nothing of
-  the two projects is in this repository. The build takes them from pinned
-  commits and hashes, unmodified.
+- **Built where the tests run, not published** (`published: false`). The build
+  takes the two projects from pinned commits and hashes, unmodified. No key,
+  constant, dictionary or code of them is in this repository. One file is:
+  `fixtures/s7commplus/recordings/types_structures.json`, a recording of types from
+  the tests of s7commplus-python, under its MIT licence, which is beside it.
 - **TLS only.** No adapter offers a password, a login or the older session keys.
   A client needs the SHA-256 of the server's certificate and refuses another.
 - **A client reports and the harness judges**, as in ADR 0006. What a library
   cannot do is `unsupported`. A refusal by a server is a failure, and only an
   exact row in `tests/known-plus-differences.tsv` makes it a known difference.
+- **A capability that disappears fails the run.** `client-unsupported` is a failure
+  when the client declares the token of that step, and
+  `tests/expected-unsupported.tsv` lists every result that may be `unsupported`.
+  The classic client suite follows the same list.
 - **The adapter of the AGPL libraries is under the AGPL** (`adapters/java/LICENSE`)
   and runs in a container of its own. Nothing else here links to it.
 
@@ -40,6 +46,8 @@ AGPL-3.0-only.
   libraries name HarpoS7 and s7commplus-python, and s7commplus-python has code of
   HarpoS7 and data of S7CommPlusDriver. Where they agree, they may repeat one
   reading of the protocol ([COMPATIBILITY.md](../COMPATIBILITY.md#s7comm-plus)).
+  The author of the Java libraries also tested them against s7commplus-python, so
+  the passes between the two partly repeat that work.
 - A consumer cannot pull these images. It builds them from a checkout.
 - To publish one is a separate decision. It needs an answer about the extracted
   data, and for the Java image the AGPL's offer of the source of that exact build.

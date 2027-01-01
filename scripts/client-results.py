@@ -20,6 +20,12 @@ reports. It is evidence for the decoding of the clients, not of the values a
 server makes up. A failure listed in tests/known-client-differences.tsv, with
 exactly that reason, is a known difference; an entry that no longer
 reproduces fails the run. Without operations (one fixture) nothing is compared.
+
+What the library of a client has no way to do is unsupported, when the client does
+not declare every token that the fixture requires (<client>.capabilities.json, its
+`print-capabilities`), and when tests/expected-unsupported.tsv lists that result
+with exactly that reason. Any other unsupported result is a failure, and so is a
+listed one that is no longer unsupported.
 """
 
 import csv
@@ -40,6 +46,9 @@ check_document = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(check_document)
 
 
+EXPECTED = ROOT / "tests" / "expected-unsupported.tsv"
+
+
 def rows(path):
     with open(path, encoding="utf-8") as fh:
         lines = [line for line in fh if line.strip() and not line.startswith("#")]
@@ -52,6 +61,35 @@ def load_known(path):
         out[rid] = {"id": rid, "scope": scope, "upstream": upstream, "evidence": evidence,
                     "reason": reason, "note": note, "reproduced": False}
     return out
+
+
+def load_expected(path):
+    """The results that are unsupported on purpose: a pattern of IDs -> the reason."""
+    return {pattern: reason for pattern, reason, _ in rows(path)}
+
+
+def expectation(expected, rid):
+    """(pattern, reason) for a result, or None. A "*" in a pattern stands for every adapter."""
+    parts = rid.split(".")
+    for pattern, reason in expected.items():
+        wanted = pattern.split(".")
+        if len(wanted) == len(parts) and all(w in ("*", p) for w, p in zip(wanted, parts)):
+            return pattern, reason
+    return None
+
+
+def hold_to(expected, results):
+    """An unsupported result is no failure only where it is expected, and it must stay so."""
+    for res in results:
+        entry = expectation(expected, res["id"])
+        if res["outcome"] == "unsupported":
+            if entry is None:
+                res.update(outcome="fail", reason="unsupported, which %s does not list: %s" % (EXPECTED.name, res["reason"]))
+            elif entry[1] != res["reason"]:
+                res.update(outcome="fail", reason="unsupported for another reason than %s lists: %s" % (EXPECTED.name, res["reason"]))
+        elif entry and res["outcome"] in ("pass", "known-difference"):
+            res.pop("waiver", None)
+            res.update(outcome="fail", reason="no longer unsupported: change the entry %s of %s" % (entry[0], EXPECTED.name))
 
 
 def load(path):
@@ -72,18 +110,27 @@ def invalid(path, client):
 
 
 def fixture_result(reports, client, server, fixture):
+    capabilities = load(Path(reports) / (client + ".capabilities.json"))
     res = {"id": "client.%s.%s.%s" % (client, server, fixture), "suite": "client", "feature": fixture, "durationMs": 0,
            "roles": {"client": client, "server": server},
            "evidence": ["%s/%s-%s/%s.json" % (reports, client, server, fixture)]}
     judged = load(Path(reports) / ("%s-%s" % (client, server)) / (fixture + ".judged"))
     bad = invalid(Path(reports) / ("%s-%s" % (client, server)) / (fixture + ".json"), client)
-    if bad or judged is None:
-        res.update(outcome="infra-error", reason=bad or "interop-probe left no judgement")
+    if bad or judged is None or capabilities is None:
+        res.update(outcome="infra-error", reason=bad or ("interop-probe left no judgement" if judged is None else
+                                                         "the client did not print its capabilities"))
+    elif judged["status"] == "unsupported" and not requires(fixture) - set(capabilities["client"]):
+        res.update(outcome="fail", reason="the client declares every token of the fixture, and says client-unsupported: "
+                   + judged["reason"])
     else:
         res["outcome"] = {"pass": "pass", "fail": "fail", "unsupported": "unsupported"}[judged["status"]]
         if res["outcome"] != "pass":
             res["reason"] = judged["reason"]
     return res
+
+
+def requires(fixture):
+    return set(json.loads((ROOT / "fixtures" / "canonical" / (fixture + ".json")).read_text(encoding="utf-8"))["requires"])
 
 
 def trimmed(value):
@@ -121,6 +168,11 @@ def agreement_result(reports, clients, server, operation, suffix=""):
     if missing:
         res.update(outcome="infra-error", reason="no answer seen by " + ", ".join(missing))
         return res
+    unable = [c for c, d in docs.items() if d["outcome"] == "client-unsupported"]
+    if unable:
+        # Two clients that cannot ask do not agree on anything.
+        res.update(outcome="unsupported", reason="no way to ask: " + ", ".join(unable))
+        return res
     diffs = differences(docs)
     res["outcome"] = "fail" if diffs else "pass"
     if diffs:
@@ -128,17 +180,19 @@ def agreement_result(reports, clients, server, operation, suffix=""):
     return res
 
 
-def convert(reports, started, reproduce, images, fixtures, operations, known, run=None, clients=None, servers=None):
+def convert(reports, started, reproduce, images, fixtures, operations, known, run=None, clients=None, servers=None, expected=None):
     clients, servers = clients or list(images), servers or list(images)
     results = [fixture_result(reports, c, s, f) for s in servers for c in clients for f in fixtures]
     for pair in itertools.combinations(clients, 2):
         suffix = "" if list(pair) == clients[:2] else ".%s-%s" % pair
         results += [agreement_result(reports, pair, s, o, suffix) for s in servers for o in operations]
-    return finish(results, started, reproduce, images, known, run)
+    return finish(results, started, reproduce, images, known, expected or {}, run)
 
 
-def finish(results, started, reproduce, images, known, run=None):
-    """The interop-result-v1 document of a run, with its known differences marked."""
+def finish(results, started, reproduce, images, known, expected, run=None):
+    """The interop-result-v1 document of a run, with its known differences marked.
+
+    expected has the results that are unsupported on purpose (load_expected)."""
     text = (ROOT / "versions.yaml").read_text()
     refs = report_to_results.references(text)
     kwargs = {"run": run} if run else {}
@@ -149,6 +203,7 @@ def finish(results, started, reproduce, images, known, run=None):
         if k and res["outcome"] == "fail" and res["reason"] == k["reason"]:
             k["reproduced"] = True
             res.update(outcome="known-difference", waiver=k["id"], reason="%s (%s)" % (k["reason"], k["note"]))
+    hold_to(expected, results)
     probe = {"name": "interop-probe", "version": interop_result.version_field(str(ROOT), "interop_version"), "independent": False}
     doc = {"schemaVersion": "1.0", "repository": "otfabric/s7comm-interop",
            "interopVersion": interop_result.version_field(str(ROOT), "interop_version"),
@@ -176,7 +231,7 @@ def main(argv):
     operations = [r[0] for r in rows(ROOT / "tests" / "client-operations.tsv")] if fixtures == all_fixtures else []
     known = load_known(ROOT / "tests" / "known-client-differences.tsv")
     doc = convert(reports, started, reproduce, images, fixtures, operations, known,
-                  clients=roles["--clients"], servers=roles["--servers"])
+                  clients=roles["--clients"], servers=roles["--servers"], expected=load_expected(EXPECTED))
     path = str(Path(reports) / "results.json")
     interop_result.write(path, doc)
     bad = interop_result.schema_errors(doc) + interop_result.problems(doc)

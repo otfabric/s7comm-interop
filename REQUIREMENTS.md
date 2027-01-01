@@ -52,8 +52,9 @@ protocol-testing framework ([README.md](README.md#out-of-scope-and-why)).
   recorded in [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md), never hidden in a
   fixture.
 - R2.4 A reference that is not published (`published: false`) is built from the same
-  kind of pins, wherever its tests run. Nothing of it is copied into this repository
-  ([ADR 0007](docs/adr/0007-s7commplus-suite.md)).
+  kind of pins, wherever its tests run. Nothing of it is copied into this repository,
+  except the recording `fixtures/s7commplus/recordings/types_structures.json` of
+  s7commplus-python, under its MIT licence ([ADR 0007](docs/adr/0007-s7commplus-suite.md)).
 - R2.5 The S7comm-plus suite uses TLS only. No password, login or older session key.
 
 ## R3 - Evidence

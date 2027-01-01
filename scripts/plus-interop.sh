@@ -11,7 +11,8 @@
 # refuses is a result, not left out. The documents land in
 # PLUS_REPORT_DIR/<client>-<server>/ and PLUS_REPORT_DIR/results.json
 # (interop-result-v1), which decides: a fail, an infra-error, a stale entry of
-# tests/known-plus-differences.tsv or no pass fails the run.
+# tests/known-plus-differences.tsv, a result that is unsupported and not listed in
+# tests/expected-unsupported.tsv (or listed and no longer so), or no pass fails the run.
 #
 # A client shares the network namespace of its server, so no port is published.
 # Only the question without TLS comes from the host, on the loopback interface.
@@ -65,6 +66,13 @@ against() { # <server>: every client and fixture
   wait_ready "${cid}" || true
   python3 scripts/plus-results.py without-tls \
     "$("${DOCKER}" port "${cid}" 102/tcp | head -1)" >"${OUT}/${server}.without-tls.json" || true
+  # A server that closed the connection logs why, a moment before or after.
+  for _ in $(seq 1 50); do
+    "${DOCKER}" logs "${cid}" >"${OUT}/${server}.without-tls.server.log" 2>&1 || true
+    if ! grep -q '"closed"' "${OUT}/${server}.without-tls.json" \
+      || grep -q '"security_refused"' "${OUT}/${server}.without-tls.server.log"; then break; fi
+    sleep 0.1
+  done
   stop_server "${cid}"
 }
 
@@ -73,11 +81,10 @@ mkdir -p "${OUT}"
 images=()
 while read -r adapter; do
   images+=("${adapter}=$(image_of "${adapter}")")
+  print_capabilities "${adapter}" >"${OUT}/${adapter}.capabilities.json"
 done < <(printf '%s\n' "${clients[@]}" "${servers[@]}" | awk '!seen[$0]++')
 pids=()
 for server in "${servers[@]}"; do
-  "${DOCKER}" run --rm --platform="${BUILD_PLATFORM}" --cap-drop ALL "$(image_of "${server}")" \
-    print-capabilities >"${OUT}/${server}.capabilities.json"
   for client in "${clients[@]}"; do
     mkdir -p "${OUT}/${client}-${server}"
     # Documents of an earlier run must not count for this one.

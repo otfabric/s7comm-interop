@@ -274,6 +274,7 @@ are not independent of each other:
 | Shared, by their own word | The Java libraries name HarpoS7 and s7commplus-python for "some understanding of the S7comm-plus protocol, and some data". s7commplus-python has a port of HarpoS7 and dictionaries of S7CommPlusDriver. Both have the same 25 CPU keys, for sessions without TLS, which this suite does not use |
 | Likely their own | The code for TLS, objects and values: other languages, other structure, and the differences below |
 | Unknown | What either took from S7CommPlusDriver or from Wireshark's dissector without naming it |
+| Already tested against each other | monindo tested its client and its server for S7comm-plus against s7commplus-python on 2026-12-30, and every check passed (`docs/reference/compatibility.md` of [the client](https://github.com/monindo/s7comm-java-client/blob/de97b97183e895ef9d96cb96c2e98899b9c3853e/docs/reference/compatibility.md) and [the server](https://github.com/monindo/s7comm-java-server/blob/db2ae8efe70270737a3b58807827f77f26b648c6/docs/reference/compatibility.md)). So the passes between the two partly repeat what was done there |
 
 A pass says that a client works with that server. It does not say that a CPU answers
 in the same way. Nothing here was compared with a controller.
@@ -283,8 +284,8 @@ in the same way. Nothing here was compared with a controller.
 | Case | java | plus-python |
 | --- | --- | --- |
 | One type asked for by its number | The server refuses it (`0x8020AB001992FFF4`) and answers for all types together. Its client never asks for one | The server answers, and its source says that CPUs do. No public recording of such a request is known to us, so this stays open |
-| Access level 4 without a password | The list of blocks is refused | The level is reported, and nothing is refused |
-| A session without TLS | The connection is closed | Answered |
+| Access level 4 without a password | The list of blocks is refused | The level is reported, and nothing is refused. We have no evidence from a CPU for either, so this stays open |
+| A session without TLS | The connection is closed, and the library logs that it refused a client without TLS | Answered |
 | Name of a tag in the markers | `Alarm` | The client says `MArea.Alarm`; the values are the same |
 
 **Not in a fixture, because the servers differ or one cannot do it:**

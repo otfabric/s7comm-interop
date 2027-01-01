@@ -25,7 +25,7 @@ A client needs no capability: run it with `--cap-drop ALL`, and `--security-opt 
 | `protection` | | The five words of SZL `0x0232` index 4 |
 | `blocks` | | Block counts by type |
 | `block-list` | `--type OB\|DB\|SDB\|FC\|SFC\|FB\|SFB` | Block numbers, sorted |
-| `block-info` | `--type`, `--number` | Block information. The dates are those of Snap7 and of the Java client. A field the library does not give is left out |
+| `block-info` | `--type`, `--number` | Block information. The dates are those of Snap7 and of the Java client. The java adapter leaves out `sbbLength`, which its library does not give |
 | `szl` | `--id`, `--index` (default 0), decimal or `0x` | Record length, record count and the records |
 
 Options of all: `--port` (102), `--rack` (0), `--slot` (2), `--pdu` (480), `--timeout-ms` (5000). The host may be a name; it is resolved to an IPv4 address. No operation writes, except the writes of a fixture; none starts, stops, loads or deletes anything, and none takes a password.
@@ -81,16 +81,16 @@ In the references the capability is permitted to the executable, not effective, 
 
 Added in 1.3, for the images `java` and `plus-python`.
 
-- **Server.** `SNAP_INTEROP_FIXTURE` is a file of `fixtures/s7commplus/`. The server makes a certificate at each start, and `server_ready` has its SHA-256 as `certificate_sha256`. It takes no password.
+- **Server.** `SNAP_INTEROP_FIXTURE` is a file of `fixtures/s7commplus/`. The server makes a certificate at each start, and `server_ready` has its SHA-256 as `certificate_sha256`. It takes no password. A server that refuses a session without TLS closes the connection and logs the event `security_refused`, with the library's own words as `detail`.
 - **Client.** `client plus-run-fixture --fixture FILE --host HOST --pin SHA256HEX [--port 102] [--timeout-ms 5000]` runs the steps of a fixture with the library's own client and prints one document ([plus-client-result-v1](../schemas/plus-client-result-v1.schema.json)). The client refuses a server with another certificate. It reads and never writes. Mount a writable `/tmp`: s7commplus-python needs one.
-- **Outcomes** of a step: `success`, `refused` with the CPU's `returnValue`, `name-unknown`, `certificate-refused`, `client-unsupported`, and the others of a client document. Exit codes are those of the other client operations.
+- **Outcomes** of a step: `success`, `refused` with the CPU's `returnValue`, `name-unknown`, `certificate-refused`, `client-unsupported`, and the others of a client document. A client that declares the token of a step does not answer `client-unsupported` there. `certificate-refused` has an `error` that names the SHA-256 of the certificate that the client saw, and `session` has the `tlsVersion`. Exit codes are those of the other client operations.
 - **Capabilities** have the prefix `plus.` ([CAPABILITIES.md](CAPABILITIES.md#s7comm-plus)).
 
 The Java image serves both suites: the format of the fixture chooses.
 
 ## Log
 
-One JSON object per line with `timestamp`, `level`, `implementation`, `event`, `fixture_id`, `adapter_version` and event fields. Events include `server_starting`, `server_ready` and `fatal_error`.
+One JSON object per line with `timestamp`, `level`, `implementation`, `event`, `fixture_id`, `adapter_version` and event fields. Events include `server_starting`, `server_ready` and `fatal_error`, and `security_refused` for S7comm-plus.
 
 ## Exit codes
 

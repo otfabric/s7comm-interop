@@ -8,6 +8,7 @@ import com.monindo.protocol.s7comm.S7Area;
 import com.monindo.protocol.s7comm.S7Data;
 import com.monindo.protocol.s7comm.S7Type;
 import com.monindo.protocol.s7comm.S7Value;
+import com.monindo.protocol.s7comm.diagnostics.DiagnosticEvent;
 import com.monindo.protocol.s7comm.server.AccessPolicy;
 import com.monindo.protocol.s7comm.server.S7Memory;
 import com.monindo.protocol.s7comm.server.S7Server;
@@ -204,7 +205,7 @@ final class Server {
         // "1;6ES7 512-1DK01-0AB0 ;V2.9": the library makes this text itself, from the order number and the firmware.
         String[] device = Json.text(cpu, "device").split(";");
         S7PlusServer.Builder builder = S7PlusServer.builder(bind).memory(m).identity(new CpuIdentity(device[1].strip(),
-                device[2].substring(1) + ".0", "", "s7comm-interop", "", "", "")).certificateName("localhost");
+                device[2].substring(1) + ".0", "", "s7comm-interop", "", "", "")).certificateName("localhost").diagnostics(e -> refusal(Json.text(fixture, "id"), e));
         int level = Json.number(cpu, "accessLevel", 0);
         if (level == 4) {
             // No client can log in: the password is random and told to nobody. It makes the server refuse what it guards.
@@ -220,6 +221,13 @@ final class Server {
         S7PlusServer server = builder.build();
         return new Ready(server, server::start, List::of, Map.of("certificate_sha256", server.certificateSha256(),
                 "tls", "required", "upstream_version", System.getProperty("s7interop.version", "unknown")));
+    }
+
+    /** Logs what the library refuses, in its own words. The suite looks there for the reason of a closed connection. */
+    private static void refusal(String id, DiagnosticEvent e) {
+        if (e.type() == DiagnosticEvent.Type.SECURITY_REFUSED) {
+            About.log("warn", "security_refused", id, Map.of("detail", e.detail()));
+        }
     }
 
     private static int[] bounds(Map<String, Object> member) {

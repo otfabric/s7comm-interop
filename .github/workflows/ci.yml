@@ -313,6 +313,7 @@ jobs:
     env:
       BUILD_PLATFORM: linux/${{ matrix.arch }}
     needs: ci
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -332,8 +333,10 @@ jobs:
           "${RUNNER_TEMP}/venv/bin/pip" -q install jsonschema==4.25.1
           echo "${RUNNER_TEMP}/venv/bin" >> "$GITHUB_PATH"
 
-      - name: Fixtures against their schema
-        run: python3 scripts/validate-fixtures.py
+      - name: Fixtures and client documents against their schemas
+        run: |
+          python3 scripts/validate-fixtures.py
+          python3 scripts/test_client_results.py
 
       - name: Java and s7commplus-python image smoke
         run: make smoke-java smoke-plus-python

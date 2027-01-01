@@ -16,7 +16,10 @@ Results, with <client> and <server> the adapter names:
   plus-tls.<server>.without-tls      a server refuses a session without TLS
 
 A fixture that a server cannot load is unsupported there, and so is a step that
-the library of a client has no way to do. What a server refuses is a failure. One
+the library of a client has no way to do, when the client does not declare the
+token of that step. tests/expected-unsupported.tsv lists both with their reasons: an
+unsupported result that it does not list is a failure, and so is a listed one that
+is no longer unsupported. What a server refuses is a failure. One
 that tests/known-plus-differences.tsv lists with exactly that reason is a known
 difference; an entry that no longer reproduces fails the run.
 """
@@ -37,6 +40,13 @@ spec.loader.exec_module(client_results)
 
 KNOWN = ROOT / "tests" / "known-plus-differences.tsv"
 FIXTURES = ROOT / "fixtures" / "s7commplus"
+
+
+# The token of each operation of a fixture. A client that declares it has a way to do it.
+TOKENS = {"session": "plus.session", "reconnect": "plus.session", "wrong-certificate": "plus.session",
+          "access-level": "plus.access-level", "list-blocks": "plus.block-list", "browse": "plus.browse",
+          "read": "plus.read", "concurrent-read": "plus.read", "type-by-number": "plus.type-by-number"}
+TLS_VERSIONS = ("TLSv1.2", "TLSv1.3")
 
 
 def missing(capabilities, fixture):
@@ -62,7 +72,9 @@ def values(got, want):
     out = []
     for w, g in zip(want, got):
         expected = w.get("outcome", "success")
-        if g["outcome"] != expected:
+        if g["name"] != w["name"]:
+            out.append("%s: the client names %s" % (w["name"], g["name"]))
+        elif g["outcome"] != expected:
             out.append("%s: %s, want %s" % (w["name"], outcome(g), expected))
         elif expected == "success" and not same(g["value"], w["value"]):
             out.append("%s: %s, want %s" % (w["name"], json.dumps(g["value"]), json.dumps(w["value"])))
@@ -86,11 +98,18 @@ def step_problems(expected, seen, device, pin):
     want = expected.get("outcome", "success")
     if seen["outcome"] != want:
         return ["%s, want %s" % (outcome(seen), want)]
+    operation = expected["operation"]
+    if operation == "wrong-certificate" and want == "certificate-refused":
+        # A handshake can fail for many reasons. One that is about the certificate names the one it saw.
+        error = seen.get("error", "")
+        return [] if pin and pin in error.lower().replace(":", "") else [
+            "the error does not name the certificate of the server: " + json.dumps(error)]
     if want != "success":
         return []
-    operation = expected["operation"]
     if operation == "session":
-        out = [] if seen["certificateSha256"] == pin else ["the certificate is not the one of the server"]
+        out = [] if pin and seen["certificateSha256"] == pin else ["the certificate is not the one of the server"]
+        if seen.get("tlsVersion") not in TLS_VERSIONS:
+            out.append("TLS version %s, want %s" % (json.dumps(seen.get("tlsVersion")), " or ".join(TLS_VERSIONS)))
         # Blanks are padding of the fields; one server sends them and one does not.
         got, wanted = ([f.strip() for f in t.split(";")] for t in (seen["device"], device))
         return out + ([] if got == wanted else ["device %s, want %s" % (json.dumps(seen["device"]), json.dumps(device))])
@@ -105,13 +124,16 @@ def step_problems(expected, seen, device, pin):
     if operation == "concurrent-read":
         out = ["client %d: %s" % (i, p) for i, c in enumerate(seen["clients"]) for p in values(c, expected["values"])]
         return out + ([] if len(seen["clients"]) == expected["clients"] else ["%d clients" % len(seen["clients"])])
-    if operation in ("type-by-number", "wrong-certificate", "reconnect"):
+    if operation == "type-by-number":
+        out = [] if int(seen.get("type", "0"), 16) else ["no type number"]
+        return out + ([] if seen.get("answerOctets", 0) > 0 else ["the answer is empty"])
+    if operation == "reconnect":
         return []
     return ["no rule for %s" % operation]
 
 
-def judge(fixture, doc, pin):
-    """(outcome, reason) of one run."""
+def judge(fixture, doc, pin, declared):
+    """(outcome, reason) of one run. declared has the tokens of the client."""
     if doc["fixture"] != fixture["id"]:
         return "infra-error", "the document is of the fixture %s" % doc["fixture"]
     if doc["outcome"] != "success":
@@ -123,34 +145,44 @@ def judge(fixture, doc, pin):
             failed.append(name + "not run")
             continue
         seen = doc["steps"][index]
+        if (seen["index"], seen["operation"]) != (index, expected["operation"]):
+            failed.append(name + "the client reports step %d %s" % (seen["index"], seen["operation"]))
+            continue
         if seen["outcome"] == "client-unsupported":
-            unable.append(name + seen["error"])
+            token = TOKENS.get(expected["operation"])
+            if token is None or token in declared:
+                failed.append(name + "client-unsupported, and the client declares %s: %s" % (token, seen.get("error", "")))
+            else:
+                unable.append(name + seen.get("error", ""))
             continue
         problems = step_problems(expected, seen, fixture["server"]["device"], pin)
         if problems:
             failed.append(name + "; ".join(problems))
+    if len(doc["steps"]) > len(fixture["expectations"]):
+        failed.append("%d steps, the fixture has %d" % (len(doc["steps"]), len(fixture["expectations"])))
     if failed:
         return "fail", "; ".join(failed)
     return ("unsupported", "; ".join(unable)) if unable else ("pass", "")
 
 
-def logged(path):
-    """The fields of the server_ready line of a server's log."""
+def logged(path, event="server_ready"):
+    """The fields of the first line with that event in a server's log."""
     for line in Path(path).read_text(encoding="utf-8").splitlines() if Path(path).exists() else []:
         try:
             fields = json.loads(line)
         except ValueError:
             continue
-        if isinstance(fields, dict) and fields.get("event") == "server_ready":
+        if isinstance(fields, dict) and fields.get("event") == event:
             return fields
     return {}
 
 
 def fixture_result(reports, client, server, fixture, capabilities):
+    """capabilities maps an adapter to the document of its print-capabilities."""
     path = Path(reports) / ("%s-%s" % (client, server)) / (fixture["id"] + ".json")
     res = {"id": "plus.%s.%s.%s" % (client, server, fixture["id"]), "suite": "s7commplus", "feature": fixture["id"],
            "durationMs": 0, "roles": {"client": client, "server": server}}
-    lacks = missing(capabilities, fixture)
+    lacks = missing(capabilities[server], fixture)
     if lacks:
         res.update(outcome="unsupported", reason="the server does not declare " + ", ".join(lacks))
         return res
@@ -166,7 +198,7 @@ def fixture_result(reports, client, server, fixture, capabilities):
     if bad:
         res.update(outcome="infra-error", reason="; ".join(bad)[:300])
         return res
-    res["outcome"], reason = judge(fixture, doc, ready.get("certificate_sha256"))
+    res["outcome"], reason = judge(fixture, doc, ready.get("certificate_sha256"), capabilities[client]["client"])
     if reason:
         res["reason"] = reason
     return res
@@ -180,7 +212,12 @@ def tls_result(reports, server):
     if not doc or "answer" not in doc:
         res.update(outcome="infra-error", reason="the server was not asked")
     elif doc["answer"] == "closed":
-        res["outcome"] = "pass"
+        # A server that crashes closes the connection as well. So the library has to say why.
+        detail = logged("%s/%s.without-tls.server.log" % (reports, server), "security_refused").get("detail", "")
+        if "without TLS" in detail:
+            res.update(outcome="pass", reason="closed, and the library logs: " + detail)
+        else:
+            res.update(outcome="fail", reason="the connection was closed, and the server does not log that it refused it")
     else:
         res.update(outcome="fail", reason="the server answers a session without TLS: " + doc["answer"])
     return res
@@ -227,11 +264,12 @@ def results(argv):
     clients, servers = argv[4].split(","), argv[5].split(",")
     fixtures = [json.loads((FIXTURES / (f + ".json")).read_text(encoding="utf-8")) for f in argv[6:]]
     out = []
+    capabilities = {a: json.loads((Path(reports) / (a + ".capabilities.json")).read_text(encoding="utf-8")) for a in images}
     for server in servers:
-        capabilities = json.loads((Path(reports) / (server + ".capabilities.json")).read_text(encoding="utf-8"))
         out += [fixture_result(reports, c, server, f, capabilities) for c in clients for f in fixtures]
         out.append(tls_result(reports, server))
-    doc = client_results.finish(out, started, reproduce, images, client_results.load_known(KNOWN))
+    doc = client_results.finish(out, started, reproduce, images, client_results.load_known(KNOWN),
+                                client_results.load_expected(client_results.EXPECTED))
     path = str(Path(reports) / "results.json")
     interop_result.write(path, doc)
     bad = interop_result.schema_errors(doc) + interop_result.problems(doc)

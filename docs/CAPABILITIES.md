@@ -51,7 +51,13 @@ tokens per role (`print-capabilities`, [CONTAINER_CONTRACT.md](CONTAINER_CONTRAC
 | Engineering operations | yes | yes | yes | `clientOperations` of `print-capabilities` |
 
 A fixture step a client cannot do makes that fixture `unsupported` for that client
-(`scripts/interop-clients.sh`).
+(`scripts/interop-clients.sh`). A client that declares every token of the fixture can
+do it: `client-unsupported` is a failure then.
+
+[tests/expected-unsupported.tsv](../tests/expected-unsupported.tsv) lists every result
+of the client suites that is `unsupported`, with its reason. An `unsupported` result
+that is not listed fails the run, and so does a listed one that is no longer
+`unsupported`. So a token that disappears, and a new one, both need a change here.
 
 otfabric is our own go-s7comm server (`own/go-s7comm`), not a reference. Timers,
 counters and block upload are deferred and have no token: see
@@ -79,4 +85,6 @@ session keys, and none offers one.
 The fixture `type-by-number` does not require `plus.type-by-number`. So a server
 that refuses such a request shows up as a known difference, and is not skipped. A
 fixture that requires a token the server does not print is `unsupported`; so is a
-step that the client's library cannot do.
+step that the client's library cannot do, when the client does not declare the token
+of that step. Both have to be in
+[tests/expected-unsupported.tsv](../tests/expected-unsupported.tsv), as above.

@@ -130,6 +130,9 @@ class Session:
         fingerprint = self.client.peer_certificate_fingerprint()
         doc["device"] = info.device_string if info else ""
         doc["certificateSha256"] = fingerprint.hex() if fingerprint else ""
+        # The library has no call for the version of TLS, so it comes from its ssl object.
+        tls = getattr(getattr(self.client, "_connection", None), "_ssl_object", None)
+        doc["tlsVersion"] = tls.version() if tls else ""
 
     def do_access_level(self, _: dict[str, Any], doc: dict[str, Any]) -> None:
         level = self.client.protection_level

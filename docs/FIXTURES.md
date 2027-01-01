@@ -86,7 +86,9 @@ each with every client against every server.
 | `type-by-number` | One type asked for by its number, not with all types |
 
 `scripts/plus-interop.sh` also asks each server for a session without TLS, which a
-server of this suite should end (`plus-tls.<server>.without-tls`).
+server of this suite should end (`plus-tls.<server>.without-tls`). It passes when the
+connection closes and the server's log has the library's reason: a server that crashes
+closes it as well.
 
 The recording is `fixtures/s7commplus/recordings/types_structures.json`, from
 s7commplus-python, under its [MIT licence](../fixtures/s7commplus/recordings/LICENSE).

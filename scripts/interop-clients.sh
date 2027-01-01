@@ -10,7 +10,8 @@
 # scripts/client-results.py compares what they saw. The documents land in
 # CLIENT_REPORT_DIR/<client>-<server>/ and CLIENT_REPORT_DIR/results.json
 # (interop-result-v1), which decides: a fail, an infra-error, a stale entry of
-# tests/known-client-differences.tsv or no pass fails the run.
+# tests/known-client-differences.tsv, a result that is unsupported and not listed in
+# tests/expected-unsupported.tsv (or listed and no longer so), or no pass fails the run.
 #
 # A client shares the network namespace of its server, so no port is
 # published and the pairs with different servers run at the same time.
@@ -64,6 +65,9 @@ against() { # <server>: every client and case
 }
 
 started="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+mkdir -p "${OUT}"
+# What a client declares, it must be able to do.
+for client in "${adapters[@]}"; do print_capabilities "${client}" >"${OUT}/${client}.capabilities.json"; done
 pids=()
 for server in "${servers[@]}"; do
   for client in "${adapters[@]}"; do

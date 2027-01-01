@@ -18,6 +18,7 @@ This repository follows **otfabric/engineering policy 1.11**, profile **interope
 | What the repository must and must not do | REQUIREMENTS.md |
 | Fixtures, case lists | docs/FIXTURES.md, fixtures/canonical, tests/cases.tsv |
 | Known differences | tests/known-differences.tsv, tests/known-client-differences.tsv, tests/known-plus-differences.tsv, docs/COMPATIBILITY.md |
+| Results that are unsupported on purpose | tests/expected-unsupported.tsv |
 | Capability tokens | docs/CAPABILITIES.md |
 | Upstream constraints and classified differences | docs/COMPATIBILITY.md |
 | Client API to fixture mapping | docs/go-s7comm-coverage.md |
@@ -31,7 +32,7 @@ This repository follows **otfabric/engineering policy 1.11**, profile **interope
 4. Never lower a gate, skip or delete tests to make CI pass.
 5. The release tag equals `interop_version`.
 6. A reference is its unmodified upstream. A patched build is never published as one, and a result with one always says so.
-7. `java` and `plus-python` stay `published: false` until the maintainer decides otherwise. Nothing of their upstreams (keys, constants, dictionaries, code) is copied into this repository, and no adapter offers a password, a login or a session without TLS.
+7. `java` and `plus-python` stay `published: false` until the maintainer decides otherwise. Nothing of their upstreams (keys, constants, dictionaries, code) is copied into this repository, except one recording under MIT with its licence beside it, `fixtures/s7commplus/recordings/types_structures.json`. No adapter offers a password, a login or a session without TLS.
 
 ## Commands
 
