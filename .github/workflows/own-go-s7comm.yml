@@ -196,10 +196,13 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write
+      attestations: write
     env:
       UPSTREAM: ${{ needs.version.outputs.upstream }}
     steps:
       - name: Join the architectures
+        id: join
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ACTOR: ${{ github.actor }}
@@ -208,6 +211,7 @@ jobs:
           docker buildx imagetools create --tag "${IMAGE}:${UPSTREAM}" --tag "${IMAGE}:latest" \
             "${IMAGE}:${UPSTREAM}-amd64" "${IMAGE}:${UPSTREAM}-arm64"
           digest=$(docker buildx imagetools inspect "${IMAGE}:${UPSTREAM}" --format '{{.Manifest.Digest}}')
+          echo "digest=${digest}" >> "$GITHUB_OUTPUT"
           {
             echo "## Published"
             echo
@@ -215,3 +219,21 @@ jobs:
             echo "- \`${IMAGE}:latest\`"
             echo "- \`${IMAGE}@${digest}\`"
           } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # Who built this image, and from what commit. When this fails, the image is there
+      # without it: run the failed job again, which joins the same two images.
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.join.outputs.digest }}
+          push-to-registry: true
+      - name: Verify the provenance
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DIGEST: ${{ steps.join.outputs.digest }}
+        run: |
+          for try in 1 2 3 4 5; do # it can take a moment until GitHub shows it
+            gh attestation verify "oci://${IMAGE}@${DIGEST}" -R "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/own-go-s7comm.yml" && exit 0
+            sleep $((try * 5))
+          done
+          exit 1
