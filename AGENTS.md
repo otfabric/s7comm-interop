@@ -2,7 +2,7 @@
 
 ## What this is
 
-Deterministic, fixture-driven S7 servers and clients in two independent implementations (Snap7 and python-snap7), used as black-box oracles by S7 software such as go-s7comm. `own/go-s7comm/` puts our own go-s7comm server behind the same contract (`s7comm-interop-otfabric`); it is not an independent implementation. Profile: **interoperability**.
+Deterministic, fixture-driven S7 servers and clients in independent implementations, used as black-box oracles by S7 software such as go-s7comm. Snap7 and python-snap7 are published. `java` (classic and S7comm-plus) and `plus-python` (S7comm-plus) are built locally and not published (docs/adr/0007). `own/go-s7comm/` puts our own go-s7comm server behind the same contract (`s7comm-interop-otfabric`); it is not an independent implementation. Profile: **interoperability**.
 
 ## Organisation standards
 
@@ -17,7 +17,9 @@ This repository follows **otfabric/engineering policy 1.11**, profile **interope
 | Settled design decisions | docs/adr/ |
 | What the repository must and must not do | REQUIREMENTS.md |
 | Fixtures, case lists | docs/FIXTURES.md, fixtures/canonical, tests/cases.tsv |
-| Known differences | tests/known-differences.tsv, tests/known-client-differences.tsv, docs/COMPATIBILITY.md |
+| Known differences | tests/known-differences.tsv, tests/known-client-differences.tsv, tests/known-plus-differences.tsv, docs/COMPATIBILITY.md |
+| Results that are unsupported, and operations that are refused, on purpose | tests/expected-unsupported.tsv, tests/expected-refusals.tsv |
+| Capability tokens of each adapter | tests/capabilities.tsv, docs/CAPABILITIES.md |
 | Capability tokens | docs/CAPABILITIES.md |
 | Upstream constraints and classified differences | docs/COMPATIBILITY.md |
 | Client API to fixture mapping | docs/go-s7comm-coverage.md |
@@ -31,6 +33,7 @@ This repository follows **otfabric/engineering policy 1.11**, profile **interope
 4. Never lower a gate, skip or delete tests to make CI pass.
 5. The release tag equals `interop_version`.
 6. A reference is its unmodified upstream. A patched build is never published as one, and a result with one always says so.
+7. `java` and `plus-python` stay `published: false` until the maintainer decides otherwise. Nothing of their upstreams (keys, constants, dictionaries, code) is copied into this repository, except one recording under MIT with its licence beside it, `fixtures/s7commplus/recordings/types_structures.json`. No adapter offers a password, a login or a session without TLS.
 
 ## Commands
 
@@ -41,6 +44,7 @@ This repository follows **otfabric/engineering policy 1.11**, profile **interope
 | an adapter (`adapters/<name>/`) | `make images smoke` |
 | behaviour across the two servers | `make interop documents` (Docker) |
 | the client role | `make interop-clients` (Docker) |
+| S7comm-plus (`fixtures/s7commplus`, `java`, `plus-python`) | `make plus-interop` (Docker) |
 | the python server adapter | `make interop-stock` (Docker) |
 | third-party components | `make notices` |
 | `own/go-s7comm/` | `make -f own/go-s7comm/Makefile image smoke interop` (Docker) |

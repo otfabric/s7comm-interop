@@ -3,7 +3,8 @@ run-name: "Upstream check (${{ github.event_name }})"
 
 # Daily check of every pin against the latest upstream: python-snap7 against
 # its latest stable PyPI release, Snap7 (pinned by commit, no tags)
-# against the HEAD of its default branch (scripts/latest-upstream.py), and the
+# against the HEAD of its default branch, s7commplus against PyPI, the
+# s7comm-java libraries against their tags (scripts/latest-upstream.py), and the
 # digest of every base image. A server whose pin is behind is built at the
 # latest upstream and smoke-probed (make candidate-<server>; once per
 # pin -> latest pair, later runs reuse that result). The table goes to the Job
@@ -53,6 +54,14 @@ jobs:
             kind: commit
             target: candidate-native
             recipe: adapters/native
+          - component: s7commplus
+            kind: library
+            target: candidate-plus-python
+            recipe: adapters/plus-python
+          - component: s7comm-java
+            kind: library
+            target: candidate-java
+            recipe: adapters/java
     steps:
       - uses: actions/checkout@v7
 
@@ -80,7 +89,7 @@ jobs:
           name: ${{ matrix.component }}
           pinned: ${{ steps.resolve.outputs.pin }}
           latest: ${{ steps.resolve.outputs.latest }}
-          result-pattern: '^smoke-[a-z]+ passed'
+          result-pattern: '^smoke-[a-z-]+ passed'
           cache-paths: "${{ matrix.recipe }} Makefile scripts"
           command: >-
             make "${{ matrix.target }}"
@@ -125,7 +134,15 @@ jobs:
               `ARG SNAP7_REVISION` in `adapters/native/Dockerfile` (and the pin check in
               `scripts/bootstrap-check.sh`). Reproduce the candidate with
               `make candidate-native CANDIDATE_SHA=<commit>`.
+            - **s7commplus:** move `python_s7commplus` (version and revision) in
+              `versions.yaml`, the pins with their hashes in
+              `adapters/plus-python/requirements.txt`, and the two constants in
+              `adapters/plus-python/s7plus_interop/about.py`. Reproduce the candidate with
+              `make candidate-plus-python CANDIDATE_VERSION=<version>`.
+            - **s7comm-java:** move `java_s7comm` (version and three revisions) in
+              `versions.yaml` and the arguments of `adapters/java/Dockerfile`. Reproduce the
+              candidate with `make candidate-java CANDIDATE_VERSION=<version>`.
             - **Base image:** replace the digest in every file that pins it (`versions.yaml`
               and the Dockerfiles).
-            - Then run `make interop` and record the change in `docs/COMPATIBILITY.md` and
+            - Then run `make interop interop-clients plus-interop` and record the change in `docs/COMPATIBILITY.md` and
               `RELEASE.md`.

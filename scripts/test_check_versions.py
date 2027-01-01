@@ -11,7 +11,9 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FILES = ("versions.yaml", "Makefile", "scripts/check-versions.sh", "adapters/native/Dockerfile",
-         "adapters/python/Dockerfile", "adapters/python/requirements.txt", "own/go-s7comm/Dockerfile")
+         "adapters/python/Dockerfile", "adapters/python/requirements.txt", "own/go-s7comm/Dockerfile", "adapters/java/Dockerfile",
+         "adapters/plus-python/Dockerfile", "adapters/plus-python/requirements.txt",
+         "adapters/plus-python/s7plus_interop/about.py")
 
 
 def read(path):
@@ -63,6 +65,20 @@ class CheckVersions(unittest.TestCase):
         code, out = self.run_check({"Makefile": (line, "PUBLISHED_ADAPTERS ?= native")})
         self.assertEqual(code, 1, out)
         self.assertIn("FAIL python published", out)
+
+    def test_a_local_adapter_that_the_release_would_publish_fails(self):
+        line = re.search(r"^PUBLISHED_ADAPTERS \?=.*$", read("Makefile"), re.M).group(0)
+        for adapter in ("java", "plus-python"):
+            code, out = self.run_check({"Makefile": (line, line + " " + adapter)})
+            self.assertEqual(code, 1, out)
+            self.assertIn("FAIL %s published" % adapter, out)
+
+    def test_another_commit_of_a_java_library_fails(self):
+        for part in ("COMMON", "CLIENT", "SERVER"):
+            line = re.search(r"^ARG JAVA_%s_REVISION=.*$" % part, read("adapters/java/Dockerfile"), re.M).group(0)
+            code, out = self.run_check({"adapters/java/Dockerfile": (line, "ARG JAVA_%s_REVISION=%s" % (part, "0" * 40))})
+            self.assertEqual(code, 1, out)
+            self.assertIn("FAIL s7comm-java-%s revision" % part.lower(), out)
 
     def test_a_published_reference_without_an_image_fails(self):
         line = re.search(r'^  python: "ghcr\.io/[^"]+"\n', read("versions.yaml"), re.M).group(0)

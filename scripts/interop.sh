@@ -24,6 +24,8 @@ source scripts/lib.sh
 [[ $# -eq 2 ]] || { echo "usage: interop.sh <adapter-a> <adapter-b>  (interop-probe compares two servers)" >&2; exit 2; }
 a="$1" b="$2"
 REPORT_DIR="${REPORT_DIR:-reports}"
+# A run that stops early leaves no result of an earlier one.
+rm -f "${REPORT_DIR:?}/results.json"
 require_tools
 trap cleanup EXIT
 log "server a: ${a} $(image_of "${a}"), server b: ${b} $(image_of "${b}")"

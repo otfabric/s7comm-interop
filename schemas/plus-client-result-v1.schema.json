@@ -1,0 +1,254 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/otfabric/s7comm-interop/schemas/plus-client-result-v1.schema.json",
+  "title": "plus-client-result 1.x: what `client plus-run-fixture` prints. Observations, no judgement",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "document",
+    "implementation",
+    "operation",
+    "target",
+    "fixture",
+    "outcome",
+    "steps"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "pattern": "^1\\."
+    },
+    "document": {
+      "const": "plus-client-result"
+    },
+    "implementation": {
+      "type": "object",
+      "required": [
+        "name",
+        "adapterVersion",
+        "upstream",
+        "upstreamVersion",
+        "independentEngine"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "adapterVersion": {
+          "type": "string"
+        },
+        "upstream": {
+          "type": "string"
+        },
+        "upstreamVersion": {
+          "type": "string",
+          "minLength": 1
+        },
+        "upstreamRevision": {
+          "type": "string"
+        },
+        "independentEngine": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "operation": {
+      "const": "plus-run-fixture"
+    },
+    "target": {
+      "type": "object",
+      "required": [
+        "host",
+        "port"
+      ],
+      "properties": {
+        "host": {
+          "type": "string"
+        },
+        "port": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false
+    },
+    "fixture": {
+      "type": "string"
+    },
+    "outcome": {
+      "$ref": "#/$defs/outcome"
+    },
+    "error": {
+      "type": "string"
+    },
+    "returnValue": {
+      "type": "string",
+      "pattern": "^0x[0-9A-F]{16}$"
+    },
+    "nativeError": {
+      "type": "string",
+      "pattern": "^0x[0-9A-F]+$"
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/step"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "outcome": {
+      "enum": [
+        "success",
+        "refused",
+        "name-unknown",
+        "certificate-refused",
+        "client-unsupported",
+        "transport-failure",
+        "timeout",
+        "protocol-failure",
+        "client-failure"
+      ]
+    },
+    "value": {
+      "type": "object",
+      "required": [
+        "name",
+        "outcome"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "outcome": {
+          "$ref": "#/$defs/outcome"
+        },
+        "error": {
+          "type": "string"
+        },
+        "returnValue": {
+          "type": "string",
+          "pattern": "^0x[0-9A-F]{16}$"
+        },
+        "nativeError": {
+          "type": "string",
+          "pattern": "^0x[0-9A-F]+$"
+        },
+        "value": {}
+      },
+      "additionalProperties": false
+    },
+    "step": {
+      "type": "object",
+      "required": [
+        "index",
+        "operation",
+        "outcome"
+      ],
+      "properties": {
+        "index": {
+          "type": "integer"
+        },
+        "operation": {
+          "type": "string"
+        },
+        "outcome": {
+          "$ref": "#/$defs/outcome"
+        },
+        "error": {
+          "type": "string"
+        },
+        "returnValue": {
+          "type": "string",
+          "pattern": "^0x[0-9A-F]{16}$"
+        },
+        "nativeError": {
+          "type": "string",
+          "pattern": "^0x[0-9A-F]+$"
+        },
+        "device": {
+          "type": "string"
+        },
+        "tlsVersion": {
+          "type": "string"
+        },
+        "certificateSha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "access": {
+          "enum": [
+            "full",
+            "read",
+            "hmi",
+            "none",
+            "unknown"
+          ]
+        },
+        "blocks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "number",
+              "name"
+            ],
+            "properties": {
+              "number": {
+                "type": "integer"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "members": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "type"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "values": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/value"
+          }
+        },
+        "clients": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/value"
+            }
+          }
+        },
+        "type": {
+          "type": "string",
+          "pattern": "^0x[0-9A-F]{8}$"
+        },
+        "answerOctets": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

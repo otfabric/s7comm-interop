@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Compares the upstream pin of one server with the latest upstream.
+"""Compares the upstream pin of one reference with the latest upstream.
 
-    scripts/latest-upstream.py python-snap7|snap7
+    scripts/latest-upstream.py python-snap7|snap7|s7commplus|s7comm-java
 
 Prints key=value lines (the format of $GITHUB_OUTPUT):
 
@@ -15,7 +15,9 @@ Prints key=value lines (the format of $GITHUB_OUTPUT):
 python-snap7 (adapters/python) is compared with the latest stable PyPI release;
 pre-releases and yanked releases are never "latest". Snap7 (adapters/native)
 is pinned by commit of the official repository, which has no tags, and is
-compared with the HEAD of its default branch. Nothing is modified.
+compared with the HEAD of its default branch. s7commplus (adapters/plus-python)
+is compared with PyPI too, and the s7comm-java libraries (adapters/java), which
+have one version, with the release tags of the server. Nothing is modified.
 """
 
 import json
@@ -59,16 +61,35 @@ def same_pin(pin, path, pattern):
         raise SystemExit(f"{path} does not pin {pin} (versions.yaml)")
 
 
-def python_snap7():
-    pin = manifest("python_snap7", "version")
-    same_pin(pin, "adapters/python/requirements.txt", r"^python-snap7==(\S+)")
-    releases = json.loads(fetch("https://pypi.org/pypi/python-snap7/json"))["releases"]
+def pypi(package, section, path):
+    pin = manifest(section, "version")
+    same_pin(pin, path, rf"^{package}==(\S+)")
+    releases = json.loads(fetch(f"https://pypi.org/pypi/{package}/json"))["releases"]
     live = [v for v, files in releases.items() if files and not all(f.get("yanked") for f in files)]
     stable = [v for v in live if key(v) is not None]
     if not stable:
         raise SystemExit("no stable release found upstream")
     latest = max(stable, key=key)
     return pin, latest, "", "yes" if key(latest) != key(pin) else "no", "PyPI"
+
+
+def python_snap7():
+    return pypi("python-snap7", "python_snap7", "adapters/python/requirements.txt")
+
+
+def s7commplus():
+    return pypi("s7commplus", "python_s7commplus", "adapters/plus-python/requirements.txt")
+
+
+def s7comm_java():
+    pin = manifest("java_s7comm", "version")
+    same_pin(pin, "adapters/java/Dockerfile", r"^ARG JAVA_VERSION=(\S+)")
+    refs = subprocess.check_output(["git", "ls-remote", "--tags", "--refs", manifest("java_s7comm", "repository")], text=True)
+    stable = [tag for tag in (line.rpartition("/")[2] for line in refs.splitlines()) if key(tag)]
+    if not stable:
+        raise SystemExit("no release tag found upstream")
+    latest = max(stable, key=key).lstrip("v")
+    return pin, latest, "", "yes" if key(latest) != key(pin) else "no", "tags of monindo/s7comm-java-server"
 
 
 def snap7():
@@ -78,7 +99,7 @@ def snap7():
     return pin, head, head, "yes" if head != pin else "no", "HEAD of davenardella/snap7"
 
 
-RESOLVERS = {"python-snap7": python_snap7, "snap7": snap7}
+RESOLVERS = {"python-snap7": python_snap7, "snap7": snap7, "s7commplus": s7commplus, "s7comm-java": s7comm_java}
 
 
 def main():

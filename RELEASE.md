@@ -32,6 +32,41 @@ access settings: do not repeat the run for it.
 
 ---
 
+## v0.12.0
+
+**Date:** unreleased
+**Previous release:** v0.11.0
+
+### Summary
+
+S7comm-plus over TLS gets a suite of its own, with two references that are both server and client. One of them, the s7comm-java libraries, is also a third implementation of classic S7comm. Both are built locally and in CI and are not published. The published images are Snap7 and python-snap7 as in v0.11.0.
+
+### Added
+
+- **A suite for S7comm-plus over TLS** (`make plus-interop`): nine fixtures in `fixtures/s7commplus/`, the capability tokens `plus.*`, the client operation `plus-run-fixture`, and a list of known differences. There is no password, no login and no session without TLS.
+- **The adapter `java`**: server and client on s7comm-java 0.2.2, for both suites. In the classic suite it passes 20 of 22 fixtures as a server; the other two are its code for a write to a read-only DB, `0x03` as a recorded S7-1200 sends it, where Snap7 and python-snap7 send `0x0A`.
+- **The adapter `plus-python`**: the emulator and the client of s7commplus-python 0.11.0.
+- **What this is evidence for**: both are software and no controller, and they share sources for S7comm-plus. [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md#s7comm-plus) says what is shared, what is likely their own, and what is unknown.
+- **Upstream checks** for both, in the daily Upstream workflow.
+- **`tests/expected-unsupported.tsv`**: the results of `make plus-interop` and `make interop-clients` that are `unsupported` on purpose. `tests/expected-refusals.tsv` has the engineering operations that a server is right to refuse, `tests/capabilities.tsv` the tokens of each adapter, and `tests/plus-cases.tsv` the fixtures for S7comm-plus.
+
+### Changed
+
+- **Contract 1.3.** Additions only: the S7comm-plus part, and the java adapter may leave out `sbbLength` of `block-info`, which its library does not give. The published images do not change their answers.
+- `make interop` and `make interop-clients` also run the Java adapter. The result IDs of the two published references are the same; agreement with a third client has IDs of its own, `agreement.<server>.<operation>.<a>-<b>`.
+- `make interop-clients` fails on an `unsupported` result that is not expected: when the client declares every token of the fixture, when `tests/expected-unsupported.tsv` does not list it with that reason, and when a listed result is no longer `unsupported`. Until now a capability that disappeared turned a pass into `unsupported`, and the run stayed green. It also fails when all clients see the same refusal of an engineering operation and the list does not expect it, which was agreement until now, when an adapter declares other tokens, and when a row of a list matches nothing. No result of the two published references changes.
+- A run of `make interop`, `make interop-clients` or `make plus-interop` that stops early leaves no `results.json` of an earlier run.
+
+### Fixed
+
+- The documents said that our own image does not serve the block list. It does since v0.31.0.
+
+### Not published, and why
+
+The images `java` and `plus-python` contain public keys of CPUs that others extracted from products of Siemens, and the Java libraries are under AGPL-3.0-only ([ADR 0007](docs/adr/0007-s7commplus-suite.md)). Build them with `make java plus-python`.
+
+---
+
 ## v0.11.0
 
 **Date:** 2026-12-31

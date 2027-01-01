@@ -68,7 +68,7 @@
       "type": "array",
       "items": {
         "type": "string",
-        "pattern": "^(area|operation|access)\\.[a-z-]+$"
+        "pattern": "^(area|operation|access|plus)\\.[a-z-]+$"
       },
       "uniqueItems": true
     },
@@ -76,7 +76,7 @@
       "type": "array",
       "items": {
         "type": "string",
-        "pattern": "^(area|operation|access)\\.[a-z-]+$"
+        "pattern": "^(area|operation|access|plus)\\.[a-z-]+$"
       },
       "uniqueItems": true
     },
@@ -91,7 +91,8 @@
           "blocks",
           "block-list",
           "block-info",
-          "szl"
+          "szl",
+          "plus-run-fixture"
         ]
       },
       "uniqueItems": true

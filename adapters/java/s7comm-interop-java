@@ -1,0 +1,14 @@
+#!/bin/bash
+# SPDX-License-Identifier: AGPL-3.0-only
+# Starts the adapter. A server takes CAP_NET_BIND_SERVICE along when the
+# container has it, for port 102; a client and every other command never do.
+set -eu
+java=(java -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:-UsePerfData @/opt/s7interop/jvm.options
+  -cp '/opt/s7interop/lib/*' io.otfabric.s7interop.Main)
+if [ "$#" -eq 0 ]; then
+  bind=(s7interop-setpriv --inh-caps +net_bind_service --ambient-caps +net_bind_service --)
+  if "${bind[@]}" true 2>/dev/null; then
+    exec "${bind[@]}" "${java[@]}"
+  fi
+fi
+exec "${java[@]}" "$@"

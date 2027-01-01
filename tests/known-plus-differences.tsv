@@ -1,0 +1,18 @@
+# Classified differences of the S7comm-plus suite, for scripts/plus-interop.sh
+# (scripts/plus-results.py). docs/COMPATIBILITY.md explains each.
+#
+# A failure listed here with exactly this reason is a known difference, not a
+# pass. An entry that no longer reproduces fails the run.
+#
+# Columns, separated by tabs:
+#   1  id: the result ID in results.json
+#   2  scope: role@peer
+#   3  upstream version the difference was seen in
+#   4  evidence URL
+#   5  the exact reason of the failure
+#   6  what differs and why
+plus.plus-python.java.areas	client@java	s7commplus 0.11.0	https://github.com/gijzelaerr/s7commplus-python/blob/d8dd2a1546e5238cee3a6fbd71e2dea9536b0ec0/s7commplus/typeinfo.py#L43	step 0 browse: no Alarm BOOL, Lamp BYTE, Level INT, Start BOOL; also IArea.Start BOOL, MArea.Alarm BOOL, MArea.Level INT, QArea.Lamp BYTE; step 1 read: Alarm: name-unknown, want success; Level: name-unknown, want success; Start: name-unknown, want success; Lamp: name-unknown, want success	s7commplus-python puts the name of the area before a tag (MArea.Alarm); s7comm-java-client and the fixture use the tag's own name. It is a name of the library, not of the wire
+plus.plus-python.java.type-by-number	server@plus-python	s7comm-java-server 0.2.2	https://github.com/monindo/s7comm-java-server/blob/db2ae8efe70270737a3b58807827f77f26b648c6/src/main/java/com/monindo/protocol/s7comm/server/internal/PlusPeer.java#L615	step 0 type-by-number: refused 0x8020AB001992FFF4, want success	the library's server answers the program, the CPU and the container of all types, and refuses a type asked for by its number. s7commplus-python's server answers it, and says that CPUs do; no public recording of such a request is known to this repository
+plus.java.plus-python.access-refused	server@java	s7commplus 0.11.0	https://github.com/gijzelaerr/s7commplus-python/blob/d8dd2a1546e5238cee3a6fbd71e2dea9536b0ec0/s7commplus/server.py#L910	step 2 list-blocks: success, want refused	the emulator reports the access level and refuses nothing at any level; s7comm-java-server refuses the list of the program without a login
+plus.plus-python.plus-python.access-refused	server@plus-python	s7commplus 0.11.0	https://github.com/gijzelaerr/s7commplus-python/blob/d8dd2a1546e5238cee3a6fbd71e2dea9536b0ec0/s7commplus/server.py#L910	step 2 list-blocks: success, want refused	the emulator reports the access level and refuses nothing at any level; s7comm-java-server refuses the list of the program without a login
+plus-tls.plus-python.without-tls	server@interop-probe	s7commplus 0.11.0	https://github.com/gijzelaerr/s7commplus-python/blob/d8dd2a1546e5238cee3a6fbd71e2dea9536b0ec0/s7commplus/server.py#L1422	the server answers a session without TLS: a reply of S7comm-plus	the emulator starts TLS when a client asks for it, and serves one that does not ask as well; s7comm-java-server ends such a connection. No client of this suite goes without TLS

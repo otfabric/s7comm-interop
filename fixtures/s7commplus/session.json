@@ -1,0 +1,135 @@
+{
+  "format": "s7comm-interop-plus-fixture",
+  "schemaVersion": "1.0",
+  "id": "session",
+  "description": "A session: the device, the certificate, the blocks, several clients, and a certificate that is not the expected one.",
+  "requires": [
+    "plus.session",
+    "plus.access-level",
+    "plus.block-list",
+    "plus.read"
+  ],
+  "server": {
+    "device": "1;6ES7 512-1DK01-0AB0 ;V2.9",
+    "accessLevel": 0,
+    "blocks": [
+      {
+        "number": 1,
+        "name": "Motor",
+        "members": [
+          {
+            "name": "Running",
+            "type": "BOOL",
+            "value": true
+          },
+          {
+            "name": "Speed",
+            "type": "INT",
+            "value": -1234
+          }
+        ]
+      },
+      {
+        "number": 2,
+        "name": "Spare",
+        "members": [
+          {
+            "name": "Count",
+            "type": "DINT",
+            "value": 70000
+          }
+        ]
+      }
+    ]
+  },
+  "expectations": [
+    {
+      "operation": "session"
+    },
+    {
+      "operation": "access-level",
+      "access": "full"
+    },
+    {
+      "operation": "list-blocks",
+      "blocks": [
+        {
+          "number": 1,
+          "name": "Motor"
+        },
+        {
+          "number": 2,
+          "name": "Spare"
+        }
+      ]
+    },
+    {
+      "operation": "read",
+      "values": [
+        {
+          "name": "Motor.Running",
+          "type": "BOOL",
+          "value": true
+        },
+        {
+          "name": "Motor.Speed",
+          "type": "INT",
+          "value": -1234
+        }
+      ]
+    },
+    {
+      "operation": "wrong-certificate",
+      "outcome": "certificate-refused"
+    },
+    {
+      "operation": "read",
+      "values": [
+        {
+          "name": "Motor.Running",
+          "type": "BOOL",
+          "value": true
+        },
+        {
+          "name": "Motor.Speed",
+          "type": "INT",
+          "value": -1234
+        }
+      ]
+    },
+    {
+      "operation": "reconnect"
+    },
+    {
+      "operation": "read",
+      "values": [
+        {
+          "name": "Motor.Running",
+          "type": "BOOL",
+          "value": true
+        },
+        {
+          "name": "Motor.Speed",
+          "type": "INT",
+          "value": -1234
+        }
+      ]
+    },
+    {
+      "operation": "concurrent-read",
+      "clients": 4,
+      "values": [
+        {
+          "name": "Motor.Running",
+          "type": "BOOL",
+          "value": true
+        },
+        {
+          "name": "Motor.Speed",
+          "type": "INT",
+          "value": -1234
+        }
+      ]
+    }
+  ]
+}

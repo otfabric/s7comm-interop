@@ -1,0 +1,318 @@
+{
+  "format": "s7comm-interop-plus-fixture",
+  "schemaVersion": "1.0",
+  "id": "scalars",
+  "description": "Every type that both references can declare, found by browsing and read by name.",
+  "requires": [
+    "plus.session",
+    "plus.browse",
+    "plus.read"
+  ],
+  "server": {
+    "device": "1;6ES7 512-1DK01-0AB0 ;V2.9",
+    "accessLevel": 0,
+    "blocks": [
+      {
+        "number": 10,
+        "name": "Scalars",
+        "members": [
+          {
+            "name": "Bool0",
+            "type": "BOOL",
+            "value": true
+          },
+          {
+            "name": "Bool1",
+            "type": "BOOL",
+            "value": false
+          },
+          {
+            "name": "Byte",
+            "type": "BYTE",
+            "value": 165
+          },
+          {
+            "name": "Char",
+            "type": "CHAR",
+            "value": "C"
+          },
+          {
+            "name": "Word",
+            "type": "WORD",
+            "value": 48879
+          },
+          {
+            "name": "Int",
+            "type": "INT",
+            "value": -1234
+          },
+          {
+            "name": "DWord",
+            "type": "DWORD",
+            "value": 3735928559
+          },
+          {
+            "name": "DInt",
+            "type": "DINT",
+            "value": -123456789
+          },
+          {
+            "name": "Real",
+            "type": "REAL",
+            "value": 3.5
+          },
+          {
+            "name": "LReal",
+            "type": "LREAL",
+            "value": -2.25
+          },
+          {
+            "name": "USInt",
+            "type": "USINT",
+            "value": 200
+          },
+          {
+            "name": "UInt",
+            "type": "UINT",
+            "value": 60000
+          },
+          {
+            "name": "UDInt",
+            "type": "UDINT",
+            "value": 4000000000
+          },
+          {
+            "name": "SInt",
+            "type": "SINT",
+            "value": -5
+          },
+          {
+            "name": "ULInt",
+            "type": "ULINT",
+            "value": "18446744073709551615"
+          },
+          {
+            "name": "LInt",
+            "type": "LINT",
+            "value": "-9223372036854775808"
+          },
+          {
+            "name": "LWord",
+            "type": "LWORD",
+            "value": "1311768467463790320"
+          },
+          {
+            "name": "String",
+            "type": "STRING",
+            "length": 254,
+            "value": "hello"
+          },
+          {
+            "name": "WString",
+            "type": "WSTRING",
+            "length": 254,
+            "value": "wäh"
+          }
+        ]
+      }
+    ]
+  },
+  "expectations": [
+    {
+      "operation": "browse",
+      "members": [
+        {
+          "name": "Scalars.Bool0",
+          "type": "BOOL"
+        },
+        {
+          "name": "Scalars.Bool1",
+          "type": "BOOL"
+        },
+        {
+          "name": "Scalars.Byte",
+          "type": "BYTE"
+        },
+        {
+          "name": "Scalars.Char",
+          "type": "CHAR"
+        },
+        {
+          "name": "Scalars.Word",
+          "type": "WORD"
+        },
+        {
+          "name": "Scalars.Int",
+          "type": "INT"
+        },
+        {
+          "name": "Scalars.DWord",
+          "type": "DWORD"
+        },
+        {
+          "name": "Scalars.DInt",
+          "type": "DINT"
+        },
+        {
+          "name": "Scalars.Real",
+          "type": "REAL"
+        },
+        {
+          "name": "Scalars.LReal",
+          "type": "LREAL"
+        },
+        {
+          "name": "Scalars.USInt",
+          "type": "USINT"
+        },
+        {
+          "name": "Scalars.UInt",
+          "type": "UINT"
+        },
+        {
+          "name": "Scalars.UDInt",
+          "type": "UDINT"
+        },
+        {
+          "name": "Scalars.SInt",
+          "type": "SINT"
+        },
+        {
+          "name": "Scalars.ULInt",
+          "type": "ULINT"
+        },
+        {
+          "name": "Scalars.LInt",
+          "type": "LINT"
+        },
+        {
+          "name": "Scalars.LWord",
+          "type": "LWORD"
+        },
+        {
+          "name": "Scalars.String",
+          "type": "STRING"
+        },
+        {
+          "name": "Scalars.WString",
+          "type": "WSTRING"
+        }
+      ]
+    },
+    {
+      "operation": "read",
+      "values": [
+        {
+          "name": "Scalars.Bool0",
+          "type": "BOOL",
+          "value": true
+        },
+        {
+          "name": "Scalars.Bool1",
+          "type": "BOOL",
+          "value": false
+        },
+        {
+          "name": "Scalars.Byte",
+          "type": "BYTE",
+          "value": 165
+        },
+        {
+          "name": "Scalars.Char",
+          "type": "CHAR",
+          "value": "C"
+        },
+        {
+          "name": "Scalars.Word",
+          "type": "WORD",
+          "value": 48879
+        },
+        {
+          "name": "Scalars.Int",
+          "type": "INT",
+          "value": -1234
+        },
+        {
+          "name": "Scalars.DWord",
+          "type": "DWORD",
+          "value": 3735928559
+        },
+        {
+          "name": "Scalars.DInt",
+          "type": "DINT",
+          "value": -123456789
+        },
+        {
+          "name": "Scalars.Real",
+          "type": "REAL",
+          "value": 3.5
+        },
+        {
+          "name": "Scalars.LReal",
+          "type": "LREAL",
+          "value": -2.25
+        },
+        {
+          "name": "Scalars.USInt",
+          "type": "USINT",
+          "value": 200
+        },
+        {
+          "name": "Scalars.UInt",
+          "type": "UINT",
+          "value": 60000
+        },
+        {
+          "name": "Scalars.UDInt",
+          "type": "UDINT",
+          "value": 4000000000
+        },
+        {
+          "name": "Scalars.SInt",
+          "type": "SINT",
+          "value": -5
+        },
+        {
+          "name": "Scalars.ULInt",
+          "type": "ULINT",
+          "value": "18446744073709551615"
+        },
+        {
+          "name": "Scalars.LInt",
+          "type": "LINT",
+          "value": "-9223372036854775808"
+        },
+        {
+          "name": "Scalars.LWord",
+          "type": "LWORD",
+          "value": "1311768467463790320"
+        },
+        {
+          "name": "Scalars.String",
+          "type": "STRING",
+          "value": "hello"
+        },
+        {
+          "name": "Scalars.WString",
+          "type": "WSTRING",
+          "value": "wäh"
+        }
+      ]
+    },
+    {
+      "operation": "read",
+      "values": [
+        {
+          "name": "Scalars.Missing",
+          "type": "INT",
+          "outcome": "name-unknown"
+        },
+        {
+          "name": "Scalars.Int",
+          "type": "INT",
+          "value": -1234
+        }
+      ]
+    }
+  ]
+}

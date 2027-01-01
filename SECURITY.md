@@ -27,6 +27,8 @@ disclosure timeline.
 - Containers should run with a read-only root filesystem and minimal
   capabilities where practical (`cap_drop: ALL`, `cap_add: NET_BIND_SERVICE`,
   `no-new-privileges`).
+- The S7comm-plus servers make a new certificate at each start, keep its key in the
+  container only, and take no password. A client checks the certificate by its SHA-256.
 - Upstream Snap7 and `python-snap7` license obligations are tracked in
   `THIRD_PARTY_NOTICES.md`.
 

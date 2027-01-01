@@ -1,0 +1,41 @@
+[project]
+name = "s7plus-interop"
+version = "0.1.0"
+description = "s7commplus-python behind the container contract of s7comm-interop"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+  "s7commplus==0.11.0",
+  "cryptography==51.0.1",
+]
+
+[project.scripts]
+s7comm-interop-plus-python = "s7plus_interop.main:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["s7plus_interop*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_unused_configs = true
+packages = ["s7plus_interop"]
+
+[[tool.mypy.overrides]]
+module = ["s7commplus", "s7commplus.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

@@ -66,7 +66,8 @@ answers are made by our adapters. This table says which.
 | native server | Everything on a fixture without a read-only area | On a fixture with one: the bytes of a read and the decision to refuse, in Snap7's callback. Snap7 makes the codes and the PDU |
 | python server | Connection, setup, PDU size, block functions, SZL | Every Read Var and Write Var answer (`InteropServer`), aligned with native Snap7 |
 | python server, `SNAP_INTEROP_PYTHON_SERVER=stock` | Everything | Nothing |
-| native client, python client | The requests, the decoding, the error | The name of the outcome (`docs/CONTAINER_CONTRACT.md`); the original is in `nativeError` and `error` |
+| java server | Everything. Read-only areas are the library's own | Nothing but the registration of the areas |
+| native client, python client, java client | The requests, the decoding, the error | The name of the outcome (`docs/CONTAINER_CONTRACT.md`); the original is in `nativeError` and `error` |
 
 So a Read Var or Write Var result of the python server is not evidence for
 python-snap7 by itself. `make interop-stock` gives that evidence, in CI on both
@@ -153,6 +154,32 @@ for a fixture with a read-only area. It is reported to the fork as
 [#46](https://github.com/otfabric/s7comm-interop/issues/46); the official repository
 has it fixed.
 
+## The Java libraries, classic S7comm
+
+s7comm-java 0.2.2 is a third pair of a server and a client. It is built locally
+and not published ([ADR 0007](adr/0007-s7commplus-suite.md)).
+
+**Lineage.** Written in Java with its own codec. Its NOTICE names no source for
+classic S7comm. Its documents say
+that it was tested against Snap7, python-snap7 and images of this harness, and that no
+physical CPU was tried. So it is likely independent of the Snap7 family, by its own
+word; that it was compared with the family is certain.
+
+| Case | java | native and python |
+| --- | --- | --- |
+| Write to a read-only DB | `0x03`, as a recorded S7-1200 | `0x0A` ([below](#write-to-a-read-only-area-0x03-and-0x0a)) |
+| List of a block type without blocks | refused with `0xD209`; its own client gives an empty list for that | refused, and their clients say so |
+
+The other 20 fixtures pass on it. Its client passes the same fixtures on every
+server, except `word-lengths`: it asks for bytes whatever the type, so that
+fixture is `unsupported`. It confirms two rows of the table under
+[As clients](#as-clients), the missing header of Snap7's server and the firmware version
+of Snap7's client, and shows one more:
+
+| Case | What happens | Side |
+| --- | --- | --- |
+| Names of the CPU, on python-snap7's server | The record length and count of SZL `0x001C` are zero. The Java client reads records and finds none; the others read at fixed offsets | python-snap7's server |
+
 ## As clients
 
 Snap7's and python-snap7's own clients run the fixtures against both servers
@@ -186,6 +213,13 @@ SZL are compared between the clients: both ask one server and must see the same
 `agreement.<server>.<operation>`). This proves that two implementations read the
 same bytes alike. It proves nothing about the values: both servers make them up,
 and neither set is a recorded CPU.
+
+Clients that all see the same refusal agree as well, and a server that loses a
+service would look like that. So every operation needs a success, except where
+[tests/expected-refusals.tsv](../tests/expected-refusals.tsv) lists the refusal: an
+SZL or a block that does not exist, the list of a type without blocks on Snap7's
+server, the Java server and ours, and what our server does not serve (SZL: identity,
+CPU state, protection).
 
 ### Write to a read-only area: `0x03` and `0x0A`
 
@@ -233,3 +267,43 @@ semantic difference, not a bug on either side.
   [Snap7 (SCADACS)](https://github.com/SCADACS/snap7/issues/26) and
   [Apache PLC4X](https://github.com/apache/plc4x/discussions/2850) are tracked in
   [otfabric/s7comm-interop#19](https://github.com/otfabric/s7comm-interop/issues/19).
+
+## S7comm-plus
+
+Two references, both servers and clients: s7comm-java 0.2.2 and s7commplus-python
+0.11.0. TLS only.
+
+**What this is evidence for.** Two programs agree. Neither is a controller, and they
+are not independent of each other:
+
+| Class | What |
+| --- | --- |
+| Shared, by their own word | The Java libraries name HarpoS7 and s7commplus-python for "some understanding of the S7comm-plus protocol, and some data". s7commplus-python has a port of HarpoS7 and dictionaries of S7CommPlusDriver. Both have the same 25 CPU keys, for sessions without TLS, which this suite does not use |
+| Likely their own | The code for TLS, objects and values: other languages, other structure, and the differences below |
+| Unknown | What either took from S7CommPlusDriver or from Wireshark's dissector without naming it |
+| Already tested against each other | monindo tested its client and its server for S7comm-plus against s7commplus-python on 2026-12-30, and every check passed (`docs/reference/compatibility.md` of [the client](https://github.com/monindo/s7comm-java-client/blob/de97b97183e895ef9d96cb96c2e98899b9c3853e/docs/reference/compatibility.md) and [the server](https://github.com/monindo/s7comm-java-server/blob/db2ae8efe70270737a3b58807827f77f26b648c6/docs/reference/compatibility.md)). So the passes between the two partly repeat what was done there |
+
+A pass says that a client works with that server. It does not say that a CPU answers
+in the same way. Nothing here was compared with a controller.
+
+**Known differences** ([tests/known-plus-differences.tsv](../tests/known-plus-differences.tsv)):
+
+| Case | java | plus-python |
+| --- | --- | --- |
+| One type asked for by its number | The server refuses it (`0x8020AB001992FFF4`) and answers for all types together. Its client never asks for one | The server answers, and its source says that CPUs do. No public recording of such a request is known to us, so this stays open |
+| Access level 4 without a password | The list of blocks is refused | The level is reported, and nothing is refused. We have no evidence from a CPU for either, so this stays open |
+| A session without TLS | The connection is closed, and the library logs that it refused a client without TLS | Answered |
+| Name of a tag in the markers | `Alarm` | The client says `MArea.Alarm`; the values are the same |
+
+**Not in a fixture, because the servers differ or one cannot do it:**
+
+| Case | java | plus-python |
+| --- | --- | --- |
+| Type number of Char in a value | USInt | Byte |
+| Access levels | 0 and 4 | any |
+| Integrity value of a reply | computed, and a wrong one in a request is refused | 0, not checked |
+| Arrays and structures | declared | replayed from a recording only |
+| Array of texts, the two numbers of its type | the length and 0. Recorded CPUs send the length and the size in bytes (8 and 10 for `String[8]`). The clients of both references read the first only | no declaration |
+| A whole array as one item | refused (`0x8020AB001992FF01`): one element at a time | not answered |
+| Text of the device | `1;6ES7 512-1DK01-0AB0;V2.9` | a blank before `;V2.9` |
+| TLS | 1.2 and 1.3 | 1.2 and later, its own list of ciphers |

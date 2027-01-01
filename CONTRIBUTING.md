@@ -28,6 +28,8 @@ make ci
 make images
 make smoke
 make interop
+make interop-clients
+make plus-interop
 make documents
 make sbom
 make scan

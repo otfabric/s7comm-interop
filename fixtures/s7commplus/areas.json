@@ -1,0 +1,108 @@
+{
+  "format": "s7comm-interop-plus-fixture",
+  "schemaVersion": "1.0",
+  "id": "areas",
+  "description": "Tags of the program in the markers, the inputs and the outputs.",
+  "requires": [
+    "plus.session",
+    "plus.browse",
+    "plus.read",
+    "plus.areas"
+  ],
+  "server": {
+    "device": "1;6ES7 512-1DK01-0AB0 ;V2.9",
+    "accessLevel": 0,
+    "blocks": [],
+    "tags": [
+      {
+        "area": {
+          "type": "markers"
+        },
+        "members": [
+          {
+            "name": "Alarm",
+            "type": "BOOL",
+            "value": true
+          },
+          {
+            "name": "Level",
+            "type": "INT",
+            "value": -7
+          }
+        ]
+      },
+      {
+        "area": {
+          "type": "inputs"
+        },
+        "members": [
+          {
+            "name": "Start",
+            "type": "BOOL",
+            "value": true
+          }
+        ]
+      },
+      {
+        "area": {
+          "type": "outputs"
+        },
+        "members": [
+          {
+            "name": "Lamp",
+            "type": "BYTE",
+            "value": 129
+          }
+        ]
+      }
+    ]
+  },
+  "expectations": [
+    {
+      "operation": "browse",
+      "members": [
+        {
+          "name": "Alarm",
+          "type": "BOOL"
+        },
+        {
+          "name": "Level",
+          "type": "INT"
+        },
+        {
+          "name": "Start",
+          "type": "BOOL"
+        },
+        {
+          "name": "Lamp",
+          "type": "BYTE"
+        }
+      ]
+    },
+    {
+      "operation": "read",
+      "values": [
+        {
+          "name": "Alarm",
+          "type": "BOOL",
+          "value": true
+        },
+        {
+          "name": "Level",
+          "type": "INT",
+          "value": -7
+        },
+        {
+          "name": "Start",
+          "type": "BOOL",
+          "value": true
+        },
+        {
+          "name": "Lamp",
+          "type": "BYTE",
+          "value": 129
+        }
+      ]
+    }
+  ]
+}

@@ -2,13 +2,14 @@
 
 [![CI](https://github.com/otfabric/s7comm-interop/actions/workflows/ci.yml/badge.svg)](https://github.com/otfabric/s7comm-interop/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![adapters/java: AGPL-3.0-only](https://img.shields.io/badge/adapters%2Fjava-AGPL--3.0--only-blue.svg)](adapters/java/LICENSE)
 [![Latest Release](https://img.shields.io/github/v/release/otfabric/s7comm-interop?label=release)](https://github.com/otfabric/s7comm-interop/releases)
 [![Platforms](https://img.shields.io/badge/platforms-linux%2Famd64%20%7C%20linux%2Farm64-informational)](#published-images-ghcr)
 [![Go](https://img.shields.io/badge/Go-1.26-00ADD8?logo=go&logoColor=white)](versions.yaml)
 [![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)](versions.yaml)
 
 Deterministic, fixture-driven interoperability servers and clients for testing S7
-software against two independent implementations of classic S7comm: Snap7 and python-snap7.
+software against independent implementations: Snap7 and python-snap7 for classic S7comm. Two more, built locally and not published, add a third classic one and a suite for [S7comm-plus over TLS](#s7comm-plus).
 
 **Status:** Ready for use. Both images build for `linux/amd64` and `linux/arm64`,
 the full canonical fixture matrix passes dual interop (`make interop`), and
@@ -33,6 +34,7 @@ This repository stays client-neutral: nothing outside `own/go-s7comm/` depends o
 ## Table of contents
 
 - [What you can test today](#what-you-can-test-today)
+- [S7comm-plus](#s7comm-plus)
 - [Out of scope (and why)](#out-of-scope-and-why)
 - [Open TODOs](#open-todos)
 - [Core design](#core-design)
@@ -104,6 +106,37 @@ passing; a run with no pass fails.
 Client API mapping for go-s7comm is in
 [docs/go-s7comm-coverage.md](docs/go-s7comm-coverage.md).
 
+## S7comm-plus
+
+Access by name over TLS, as S7-1200 and S7-1500 CPUs have it, in a suite of its own:
+
+| Adapter | Implementation | Suites | Image |
+| --- | --- | --- | --- |
+| `java` | [s7comm-java](https://github.com/monindo/s7comm-java-server) 0.2.2, AGPL-3.0-only | classic and S7comm-plus | `make java` |
+| `plus-python` | [s7commplus-python](https://github.com/gijzelaerr/s7commplus-python) 0.11.0, MIT | S7comm-plus | `make plus-python` |
+
+```bash
+make plus-interop            # every client against every server
+```
+
+The images are built from pinned sources and not published; why is in
+[ADR 0007](docs/adr/0007-s7commplus-suite.md). There is no password, no login and
+no session without TLS. Both are software, no controller, and they share sources, so
+what they agree on is weaker evidence than for classic S7comm:
+[COMPATIBILITY.md](docs/COMPATIBILITY.md#s7comm-plus).
+
+To test a client of your own, start a server and give your client the
+`certificate_sha256` of its `server_ready` line:
+
+```bash
+docker run --rm -p 127.0.0.1:4102:102 --read-only \
+  --tmpfs /tmp --tmpfs /run/snap-interop:uid=10001,gid=10001,mode=0755 \
+  --cap-drop ALL --cap-add NET_BIND_SERVICE \
+  -v "$PWD/fixtures/s7commplus:/fixtures:ro" \
+  -e SNAP_INTEROP_FIXTURE=/fixtures/session.json \
+  s7comm-interop-java:local
+```
+
 ## Out of scope (and why)
 
 | Topic | Status | Reason |
@@ -111,7 +144,8 @@ Client API mapping for go-s7comm is in
 | Full PLC / scan-cycle emulation | **out of scope** | Fixtures define static memory, not a CPU program |
 | LAD / FBD / STL / SCL execution | **out of scope** | Not a runtime; servers only expose registered areas |
 | Per-CPU / firmware quirk fidelity | **out of scope** | Goal is shared, reproducible interop—not Siemens parity |
-| Optimized S7-1200/1500 DBs | **out of scope (v1)** | Classic DB addressing only until characterized |
+| Optimized S7-1200/1500 DBs in classic S7comm | **out of scope (v1)** | They have no addresses. Access by name is the [S7comm-plus suite](#s7comm-plus) |
+| S7comm-plus with a password, or without TLS | **out of scope** | No adapter offers it ([ADR 0007](docs/adr/0007-s7commplus-suite.md)) |
 | Production PLC simulator | **out of scope** | Test infrastructure only; see [SECURITY.md](SECURITY.md) |
 | Timers / counters areas | **deferred** | Need equivalent semantics on both adapters before schema freeze |
 | Expected values for Identify / SZL / CPU state | **out of scope** | The servers make theirs up. The clients are compared on them, and can test a server that has real ones |
@@ -133,9 +167,9 @@ Potential follow-ups (not blockers for current GHCR consumption):
 | AddressSanitizer / UndefinedBehaviorSanitizer CI for the native adapter | Optional hardening for `adapters/native` |
 | Timers / counters memory areas | Characterize both adapters, then extend schema + fixtures |
 | Block upload / download | Outside current memory interop contract |
-| A client of a third lineage | Snap7 and python-snap7 share ancestry in their API; a client such as Apache PLC4X would add an independent one |
+| A published client of a third lineage | The `java` adapter is one, and is built locally only; Apache PLC4X would be another |
 | Real-CPU read-only write capture | Recorded for an S7-1200 (CPU 1214C, V4.2: item `0x03`, [COMPATIBILITY.md](docs/COMPATIBILITY.md#write-to-a-read-only-area-0x03-and-0x0a)); an S7-300 or S7-1500 is still open ([#19](https://github.com/otfabric/s7comm-interop/issues/19)) |
-| Optimized S7-1200/1500 DB addressing | Out of v1 scope until characterized |
+| Evidence of a controller for S7comm-plus | Both references are software with shared sources. Open: whether a CPU gives one type by its number |
 
 When closing a TODO, update this table and any related fixture/docs.
 
@@ -162,7 +196,7 @@ source fixture (fixtures/canonical/*.json)
 
 ## Fixtures
 
-Fifteen canonical fixtures (DB, markers, inputs and outputs; bits, typed values,
+Twenty-two canonical fixtures (DB, markers, inputs and outputs; bits, typed values,
 boundaries, out-of-range and read-only rejects, concurrent readers, reconnect,
 a large read) define what both servers serve and what the probe expects. The
 catalog, the layout of `fixtures/`, the invalid fixtures and how to add one:
@@ -172,7 +206,7 @@ catalog, the layout of `fixtures/`, the invalid fixtures and how to add one:
 ## Published images (GHCR)
 
 Tags are immutable (no floating `latest`): `v<version>` and `<version>` from
-`versions.yaml` (`interop_version`, currently `0.6.1`). Changelog: [RELEASE.md](RELEASE.md).
+`versions.yaml` (`interop_version`). Changelog: [RELEASE.md](RELEASE.md).
 
 ```bash
 docker pull ghcr.io/otfabric/s7comm-interop-native:v0.11.0
@@ -191,7 +225,7 @@ set package visibility to **Public** for anonymous pulls):
 
 ```bash
 make publish
-# IMAGE_TAG=0.6.1 PUBLISH_PLATFORMS=linux/amd64,linux/arm64 make publish
+# IMAGE_TAG=0.11.0 PUBLISH_PLATFORMS=linux/amd64,linux/arm64 make publish
 ```
 
 Prefer digest pins in go-s7comm CI:
@@ -246,10 +280,11 @@ python:  localhost:2102 → container:102
 ```bash
 make help
 make ci                 # lint, tests, fixture goldens, case lists, version pins (no Docker)
-make images             # build every adapter image (ADAPTERS, default: native python)
+make images             # build every adapter image (native python java plus-python)
 make smoke              # container-contract smoke test of each (scripts/smoke.sh <adapter>)
-make interop            # every case of tests/cases.tsv on both servers (scripts/interop.sh native python)
-make interop-clients    # every client against every server (scripts/interop-clients.sh native python)
+make interop            # every case of tests/cases.tsv on native and python, then native and java
+make interop-clients    # every client against every server (scripts/interop-clients.sh native python java)
+make plus-interop       # S7comm-plus: every client against every server (scripts/plus-interop.sh java plus-python)
 make interop-stock      # the fixtures against python-snap7's own handlers
 make documents          # check reports/results.json against the schema and the run rules
 make capabilities       # the capability tokens every server is run with
@@ -298,9 +333,10 @@ go-s7comm CI
 s7comm-interop/
 ├── README.md / REQUIREMENTS.md / RELEASE.md / SECURITY.md / THIRD_PARTY_NOTICES.md / CONTRIBUTING.md
 ├── Makefile / compose.yaml / versions.yaml / licenses/
-├── adapters/{native,python}/    # the references, one image each
+├── adapters/{native,python}/    # the published references, one image each
+├── adapters/{java,plus-python}/ # references built locally only (ADR 0007)
 ├── own/go-s7comm/               # our own stack (otfabric image), not a reference
-├── fixtures/{schema,canonical,invalid,compiled}/
+├── fixtures/{schema,canonical,invalid,compiled}/, fixtures/s7commplus/
 ├── schemas/                     # interop-result-v1, client-result-v1, capabilities-v1
 ├── scripts/                     # lib.sh, smoke.sh, interop.sh, interop-clients.sh, results writers, checks
 ├── tests/                       # cases, client operations and the known differences of each
@@ -344,6 +380,11 @@ Published tags must not move. Prefer digest pins downstream.
 
 These servers are **test infrastructure only**. Do not expose them to untrusted
 networks. Do not bind host port 102 in examples.
+
+The repository is under the MIT licence ([LICENSE](LICENSE)), except
+[`adapters/java/`](adapters/java/README.md), which is under AGPL-3.0-only
+([LICENSE](adapters/java/LICENSE)) as the libraries that it links to. Its image is not
+published: who gives it to others has to meet the AGPL.
 
 The repository pins base images by digest, generates SBOMs (`make sbom`), scans
 images (`make scan`), and excludes Siemens proprietary assets. See
