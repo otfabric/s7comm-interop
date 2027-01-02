@@ -14,12 +14,14 @@ import com.monindo.protocol.s7comm.server.S7Memory;
 import com.monindo.protocol.s7comm.server.S7Server;
 import com.monindo.protocol.s7comm.server.plus.S7PlusServer;
 import com.monindo.protocol.s7comm.server.plus.SymbolMemory;
+import com.monindo.protocol.s7comm.server.plus.SymbolWrite;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.security.SecureRandom;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -27,6 +29,9 @@ import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
 import java.util.concurrent.CountDownLatch;
 import java.util.function.Supplier;
 
@@ -202,10 +207,22 @@ final class Server {
         }
         SymbolMemory m = memory.build();
         values.forEach((name, v) -> m.set(name, (S7Value) v));
+        Writable writable = Writable.of(fixture, m);
         // "1;6ES7 512-1DK01-0AB0 ;V2.9": the library makes this text itself, from the order number and the firmware.
         String[] device = Json.text(cpu, "device").split(";");
         S7PlusServer.Builder builder = S7PlusServer.builder(bind).memory(m).identity(new CpuIdentity(device[1].strip(),
                 device[2].substring(1) + ".0", "", "s7comm-interop", "", "", "")).certificateName("localhost").diagnostics(e -> refusal(Json.text(fixture, "id"), e));
+        if (!writable.names().isEmpty()) {
+            AccessPolicy.Builder policy = AccessPolicy.builder();
+            for (Map<String, Object> b : Json.objects(cpu, "blocks")) {
+                if (writable.names().stream().anyMatch(n -> n.startsWith(Json.text(b, "name") + "."))) {
+                    policy.allowDataBlock(Json.number(b, "number", 0));
+                }
+            }
+            // The library decides for a whole block. The handler decides for one value: what the fixture lists.
+            builder.policy(policy.build()).writeHandler(w -> writable.decide(Json.text(fixture, "id"), m, w),
+                    writable.faults().isEmpty() ? Duration.ofSeconds(2) : Duration.ofHours(1));
+        }
         int level = Json.number(cpu, "accessLevel", 0);
         if (level == 4) {
             // No client can log in: the password is random and told to nobody. It makes the server refuse what it guards.
@@ -221,6 +238,43 @@ final class Server {
         S7PlusServer server = builder.build();
         return new Ready(server, server::start, List::of, Map.of("certificate_sha256", server.certificateSha256(),
                 "tls", "required", "upstream_version", System.getProperty("s7interop.version", "unknown")));
+    }
+
+    /** The values that the fixture lists as writable, and those of them whose write gets no answer: name -> stored or not. */
+    private record Writable(Set<String> names, Map<String, Boolean> faults) {
+
+        static Writable of(Map<String, Object> fixture, SymbolMemory memory) {
+            Map<String, Object> cpu = Json.object(fixture.get("server"));
+            Set<String> names = new java.util.TreeSet<>();
+            if (cpu.get("writable") instanceof List<?> l) {
+                l.forEach(n -> names.add((String) n));
+            }
+            names.forEach(memory::get); // Refuses a name that the fixture does not declare.
+            Map<String, Boolean> faults = new LinkedHashMap<>();
+            for (Map<String, Object> f : Json.objects(cpu, "writeFaults")) {
+                if (!Json.text(f, "fault").equals("no-answer")) {
+                    throw new IllegalArgumentException("this server cannot end one connection (plus.write-disconnect)");
+                }
+                if (!names.contains(Json.text(f, "name"))) {
+                    throw new IllegalArgumentException("writeFaults has " + f.get("name") + ", which is not writable");
+                }
+                faults.put(Json.text(f, "name"), !Boolean.FALSE.equals(f.get("stored")));
+            }
+            return new Writable(names, faults);
+        }
+
+        CompletionStage<Boolean> decide(String id, SymbolMemory memory, SymbolWrite w) {
+            Boolean stored = faults.getOrDefault(w.name(), names.contains(w.name()));
+            About.log("info", "write_asked", id, Map.of("name", w.name(), "stored", stored));
+            if (!faults.containsKey(w.name())) {
+                return CompletableFuture.completedFuture(stored);
+            }
+            if (stored) {
+                memory.set(w.name(), w.value());
+            }
+            About.log("info", "write_fault", id, Map.of("name", w.name(), "fault", "no-answer"));
+            return new CompletableFuture<>(); // Never decided, so the library never answers.
+        }
     }
 
     /** Logs what the library refuses, in its own words. The suite looks there for the reason of a closed connection. */

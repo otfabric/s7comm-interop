@@ -32,6 +32,36 @@ access settings: do not repeat the run for it.
 
 ---
 
+## v0.13.0
+
+**Date:** unreleased
+**Previous release:** v0.12.0
+
+### Summary
+
+The S7comm-plus suite gets writes. Both servers take a write to the values that a fixture lists, and refuse every other one. Both clients write by name, and the suite looks at every value again after each write. The published images are Snap7 and python-snap7 as in v0.12.0, and their behaviour does not change.
+
+**This is for tests of simulators and no tool for a plant.** A client writes to a server on the same machine only, and only what its fixture says ([docs/CONTAINER_CONTRACT.md](docs/CONTAINER_CONTRACT.md#writes)). There is still no password, no login and no session without TLS.
+
+### Added
+
+- **Eleven fixtures with writes** in `fixtures/s7commplus/`: Bool, the integers, bit strings, Real, LReal, Time, LTime, elements of arrays, members of structures, and what has to be refused: a value that is not listed, another type, a wrong checksum, NaN.
+- **Two faults after a write**: the answer never comes (both servers), and the connection ends (`plus-python` only). Each with a value that was stored and one that was not, because a client cannot tell.
+- **The capability tokens** `plus.write`, `plus.write-address`, `plus.symbol-checksum`, `plus.durations`, `plus.write-no-answer` and `plus.write-disconnect`, and the outcome `not-sent`.
+- **The servers log each write** (`write_asked`), and the suite compares that with the fixture. A write that nobody asked for, or that is sent twice, fails.
+- **Four known differences**: the emulator of s7commplus-python does not compare the checksum and the type of a value, and its client sends NaN. Each has a row of its own, and a row that no longer reproduces fails the run.
+- **A comparison with five recorded replies of a CPU** to writes, made by others, in [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md#writes). Both servers have the form of the list of errors. The emulator has the return value 0 where the CPU has an error.
+
+### Changed
+
+- **Contract 1.4.** Additions only, for the images `java` and `plus-python`. Fixtures of the S7comm-plus suite with writes have `schemaVersion` 1.1. The format of the classic fixtures is the same.
+
+### What this is evidence for
+
+Both references are software and no controller, and they share sources. The [matrix](docs/COMPATIBILITY.md#s7comm-plus) says that for each feature. A write that passes here is a write between simulators.
+
+---
+
 ## v0.12.0
 
 **Date:** 2027-01-02

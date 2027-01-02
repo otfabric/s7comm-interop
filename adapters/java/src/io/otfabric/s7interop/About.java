@@ -9,19 +9,19 @@ import java.util.Map;
 /** What the image says of itself, and its log. */
 final class About {
 
-    static final String ADAPTER_VERSION = "0.1.0";
+    static final String ADAPTER_VERSION = "0.2.0";
 
     private static final List<String> SERVER = List.of("access.read-only-enforce", "area.db", "area.inputs", "area.markers",
             "area.outputs", "operation.bit", "operation.block-list", "operation.concurrent-read", "operation.multi-item",
             "operation.pdu-negotiation", "operation.read", "operation.reconnect", "operation.word-length", "operation.write",
-            "plus.access-level", "plus.access-refused", "plus.areas", "plus.block-list", "plus.browse", "plus.read",
-            "plus.session", "plus.structures");
+            "plus.access-level", "plus.access-refused", "plus.areas", "plus.block-list", "plus.browse", "plus.durations",
+            "plus.read", "plus.session", "plus.structures", "plus.symbol-checksum", "plus.write", "plus.write-no-answer");
     /** Without operation.word-length: the library asks for every type but a single bit as BYTE. */
     private static final List<String> CLIENT = List.of("area.db", "area.inputs", "area.markers", "area.outputs",
             "operation.bit", "operation.block-list", "operation.concurrent-read", "operation.multi-item",
             "operation.pdu-negotiation", "operation.read", "operation.reconnect", "operation.write", "plus.access-level",
-            "plus.access-refused", "plus.areas", "plus.block-list", "plus.browse", "plus.read", "plus.session",
-            "plus.structures");
+            "plus.access-refused", "plus.areas", "plus.block-list", "plus.browse", "plus.durations", "plus.read",
+            "plus.session", "plus.structures", "plus.write");
 
     private About() {
     }

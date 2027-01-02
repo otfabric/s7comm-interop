@@ -56,6 +56,8 @@ protocol-testing framework ([README.md](README.md#out-of-scope-and-why)).
   except the recording `fixtures/s7commplus/recordings/types_structures.json` of
   s7commplus-python, under its MIT licence ([ADR 0007](docs/adr/0007-s7commplus-suite.md)).
 - R2.5 The S7comm-plus suite uses TLS only. No password, login or older session key.
+- R2.6 The S7comm-plus suite writes only to the servers of this harness, and only the
+  values that a fixture lists. It is a test of simulators and no tool for a plant.
 
 ## R3 - Evidence
 

@@ -16,3 +16,14 @@ session	plus.session,plus.access-level,plus.block-list,plus.read	Device, certifi
 structures	plus.session,plus.browse,plus.read,plus.structures	Arrays and structures in structures
 text-arrays	plus.session,plus.browse,plus.read,plus.structures	An array of texts
 type-by-number	plus.session,plus.block-list,plus.read	One type asked for by its number
+write-checksum	plus.session,plus.read,plus.write	The checksum of a symbol in a write: right, none and wrong
+write-disconnect	plus.session,plus.read,plus.write,plus.write-disconnect	The connection ends after a write, without an answer
+write-durations	plus.session,plus.read,plus.write,plus.durations	Writes of Time and LTime
+write-no-answer	plus.session,plus.read,plus.write,plus.write-no-answer	The answer to a write never comes
+write-not-finite	plus.session,plus.read,plus.write	NaN and an infinity, which the client should refuse
+write-recorded-structures	plus.session,plus.read,plus.write,plus.recorded-types	Writes in the recorded types of a CPU, replayed
+write-refused	plus.session,plus.read,plus.write	What is not written: not listed, a block without a listed value, another type, an unknown name
+write-scalars	plus.session,plus.read,plus.write	A write of each number and bit type
+write-structures	plus.session,plus.read,plus.write,plus.structures	Writes in arrays and structures, beside a BindingMarker that nobody may write
+write-structures-replayed	plus.session,plus.read,plus.write,plus.recorded-types	The block of write-structures, its type replayed
+write-type	plus.session,plus.read,plus.write	A value of another type, sent past the checks of the client library

@@ -20,7 +20,62 @@ from s7commplus.server import S7CommPlusServer
 
 from s7plus_interop.about import implementation, log_event
 from s7plus_interop.capability import raise_bind_capability
-from s7plus_interop.fixture import TYPES, FixtureError, declared, load
+from s7plus_interop.fixture import TYPES, FixtureError, declared, load, writable
+
+# The address id of the first member of a block that register_db lays out, by the
+# library's documentation. The others follow in order.
+FIRST_MEMBER = 9
+FAULTS = ("no-answer", "disconnect")
+
+
+class Emulator(S7CommPlusServer):
+    """The library's emulator, which stores a write to a listed value and refuses every other one.
+
+    The library can make a whole block read only, and no single value. So this class is in
+    front of the one method through which the library stores a value from a request. The
+    method is not public: a release without it fails here, before a block becomes writable.
+    """
+
+    def __init__(self, fixture: dict[str, Any], **options: Any) -> None:
+        if not callable(getattr(S7CommPlusServer, "_write_address", None)):
+            raise FixtureError("the library has no _write_address, which the list of values needs")
+        super().__init__(**options)
+        self._fixture_id = fixture["id"]
+        self._listed = writable(fixture)
+        self._faults = {f["name"]: f for f in fixture["server"].get("writeFaults", [])}
+        for fault in self._faults.values():
+            if fault["fault"] not in FAULTS:
+                raise FixtureError(f"no such fault: {fault['fault']}")
+        # The full name of each value that the fixture declares, by its address.
+        self.names: dict[tuple[int, tuple[int, ...]], str] = {}
+        self._stopping = threading.Event()
+
+    def check_names(self) -> None:
+        """Every listed value is one of the fixture, and every fault is of a listed value."""
+        for name in self._listed - set(self.names.values()):
+            raise FixtureError(f"writable lists {name}, which no block has")
+        for name in set(self._faults) - self._listed:
+            raise FixtureError(f"writeFaults has {name}, which is not writable")
+
+    def _write_address(self, access_area: int, lids: list[int], data: bytes) -> bool:
+        name = self.names.get((access_area & 0xFFFF, tuple(lids)))
+        fault = self._faults.get(name or "", {})
+        store = name in self._listed and fault.get("stored", True)
+        stored = bool(store and super()._write_address(access_area, lids, data))
+        address = f"{access_area:08X}." + ".".join(f"{n:X}" for n in lids)
+        log_event("info", "write_asked", self._fixture_id, name=name or address, stored=stored)
+        if fault:
+            log_event("info", "write_fault", self._fixture_id, name=name, fault=fault["fault"])
+        if fault.get("fault") == "no-answer":
+            self._stopping.wait()
+        if fault:
+            # The library ends a connection on this error, without an answer.
+            raise ConnectionError(f"the fault {fault['fault']} of the fixture")
+        return stored
+
+    def stop(self) -> None:
+        self._stopping.set()
+        super().stop()
 
 
 def certificate(folder: Path) -> tuple[str, str, str]:
@@ -51,12 +106,13 @@ def certificate(folder: Path) -> tuple[str, str, str]:
     return str(folder / "cert.pem"), str(folder / "key.pem"), digest
 
 
-def build(fixture: dict[str, Any], folder: Path) -> S7CommPlusServer:
-    """The emulator with the blocks of the fixture, which a client can read only."""
+def build(fixture: dict[str, Any], folder: Path) -> Emulator:
+    """The emulator with the blocks of the fixture. A client can write the listed values only."""
     cpu = fixture["server"]
     if cpu.get("tags"):
         raise FixtureError("the library cannot declare tags (plus.areas)")
-    server = S7CommPlusServer(
+    server = Emulator(
+        fixture,
         protocol_version=ProtocolVersion.V2,
         device_string=cpu["device"],
         protection_level=cpu.get("accessLevel", 0),
@@ -64,13 +120,18 @@ def build(fixture: dict[str, Any], folder: Path) -> S7CommPlusServer:
         # octets that the server agrees to.
         max_response_pdu=900,
     )
+    listed = writable(fixture)
     for block in cpu["blocks"]:
         recorded = block.get("recordedType")
+        # A block without a listed value stays read only for the library as well.
+        read_only = not any(name.startswith(block["name"] + ".") for name in listed)
         if recorded is None:
             layout = declared(block["members"])
             db = server.register_db(
-                block["number"], layout.variables, len(layout.data), read_only=True
+                block["number"], layout.variables, len(layout.data), read_only=read_only
             )
+            for lid, name in enumerate(layout.variables, FIRST_MEMBER):
+                server.names[block["number"], (lid,)] = f"{block['name']}.{name}"
             db.data[:] = layout.data
         else:
             reply = json.loads((folder / recorded["file"]).read_text(encoding="utf-8"))
@@ -87,9 +148,13 @@ def build(fixture: dict[str, Any], folder: Path) -> S7CommPlusServer:
                     )
                     for s in recorded["symbols"]
                 },
-                read_only=True,
+                read_only=read_only,
             )
+            for s in recorded["symbols"]:
+                path = tuple(int(n, 16) for n in s["path"].split("."))
+                server.names[block["number"], path] = f"{block['name']}.{s.get('name', s['path'])}"
         db.name = block["name"]
+    server.check_names()
     for other in cpu.get("otherBlocks", []):
         server.register_program_object(
             int(other["object"], 16), other["class"], other["name"], other.get("number")

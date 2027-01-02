@@ -1,0 +1,63 @@
+{
+  "format": "s7comm-interop-plus-fixture",
+  "schemaVersion": "1.1",
+  "id": "write-checksum",
+  "description": "The checksum of a symbol in a write: the right one, none and a wrong one.",
+  "requires": [
+    "plus.session",
+    "plus.read",
+    "plus.write"
+  ],
+  "server": {
+    "device": "1;6ES7 512-1DK01-0AB0 ;V2.9",
+    "accessLevel": 0,
+    "writable": ["Checked.Count"],
+    "blocks": [
+      {
+        "number": 1,
+        "name": "Checked",
+        "members": [{"name": "Count", "type": "DINT", "value": 1}, {"name": "Guard", "type": "WORD", "value": 43690}]
+      }
+    ]
+  },
+  "expectations": [
+    {
+      "operation": "read",
+      "values": [
+        {"name": "Checked.Count", "type": "DINT", "value": 1},
+        {"name": "Checked.Guard", "type": "WORD", "value": 43690}
+      ]
+    },
+    {"operation": "write-address", "name": "Checked.Count", "type": "DINT", "value": 2, "checksum": 3657592063},
+    {
+      "operation": "read",
+      "values": [
+        {"name": "Checked.Count", "type": "DINT", "value": 2},
+        {"name": "Checked.Guard", "type": "WORD", "value": 43690}
+      ]
+    },
+    {"operation": "write-address", "name": "Checked.Count", "type": "DINT", "value": 3, "checksum": 0},
+    {
+      "operation": "read",
+      "values": [
+        {"name": "Checked.Count", "type": "DINT", "value": 3},
+        {"name": "Checked.Guard", "type": "WORD", "value": 43690}
+      ]
+    },
+    {
+      "operation": "write-address",
+      "name": "Checked.Count",
+      "type": "DINT",
+      "value": 4,
+      "checksum": 3657592062,
+      "outcome": "refused"
+    },
+    {
+      "operation": "read",
+      "values": [
+        {"name": "Checked.Count", "type": "DINT", "value": 3},
+        {"name": "Checked.Guard", "type": "WORD", "value": 43690}
+      ]
+    }
+  ]
+}

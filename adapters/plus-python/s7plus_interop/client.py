@@ -1,14 +1,21 @@
-"""The client role: the library's own client, over TLS with a pinned certificate. It only reads.
+"""The client role: the library's own client, over TLS with a pinned certificate.
 
 It reports what it saw and judges nothing. What the library has no way to do is
 client-unsupported, and never worked around.
+
+It writes what a fixture says, and only that: no option names a value to write. It
+sends nothing for a value that the fixture does not list as writable, and it plays a
+fixture with writes against this machine only. It is a test of simulators and no
+tool for a plant.
 """
 
 from __future__ import annotations
 
 import argparse
 import datetime
+import ipaddress
 import json
+import math
 import re
 import sys
 from collections.abc import Callable
@@ -24,9 +31,10 @@ from s7commplus.error import (
     S7ReturnValueError,
     S7TimeoutError,
 )
+from s7commplus.protocol import DataType
 
 from s7plus_interop.about import OPERATIONS, implementation
-from s7plus_interop.fixture import load
+from s7plus_interop.fixture import WRITES, load, pack, writable
 
 OK, FAIL, USAGE, UNSUPPORTED, TIMEOUT, PROTOCOL, CONNECTION = range(7)
 LONG = {"LWORD", "LINT", "ULINT"}
@@ -36,6 +44,18 @@ ACCESS = {0: "full", 1: "full", 2: "read", 3: "hmi", 4: "none"}
 
 class Unsupported(Exception):
     """The library has no way to do this."""
+
+
+class NotSent(Exception):
+    """The value was refused before anything was sent."""
+
+
+class Refused(Exception):
+    """The server refused the value, with an error of its own."""
+
+    def __init__(self, return_value: int, message: str) -> None:
+        super().__init__(message)
+        self.return_value = return_value
 
 
 class UsageError(Exception):
@@ -55,7 +75,10 @@ def note(doc: dict[str, Any], step: Callable[[], None]) -> int:
     except Unsupported as error:
         outcome, code = "client-unsupported", UNSUPPORTED
         doc["error"] = str(error)
-    except S7ReturnValueError as error:
+    except NotSent as error:
+        outcome, code = "not-sent", PROTOCOL
+        doc["error"] = str(error)
+    except (Refused, S7ReturnValueError) as error:
         outcome, code = "refused", PROTOCOL
         doc["returnValue"] = f"0x{error.return_value & 0xFFFFFFFFFFFFFFFF:016X}"
         doc["error"] = str(error)
@@ -88,6 +111,12 @@ def plain(value: Any, type_name: str = "") -> Any:
         return [plain(v, type_name) for v in value]
     if isinstance(value, dict):
         return {str(k): plain(v, type_name) for k, v in value.items()}
+    if isinstance(value, datetime.timedelta) and type_name in ("TIME", "LTIME"):
+        # The library has microseconds. A fixture has the unit of the type.
+        micros = value // datetime.timedelta(microseconds=1)
+        return micros // 1000 if type_name == "TIME" else str(micros * 1000)
+    if isinstance(value, float) and not math.isfinite(value):
+        return "NaN" if math.isnan(value) else "Infinity" if value > 0 else "-Infinity"
     if isinstance(value, bool) or not isinstance(value, int):
         if isinstance(value, bytes):
             return value.hex()
@@ -97,10 +126,39 @@ def plain(value: Any, type_name: str = "") -> Any:
     return str(value) if type_name in LONG else value
 
 
+def native(value: Any, type_name: str) -> Any:
+    """A value of a fixture as the library takes it: the way back of plain()."""
+    if isinstance(value, str) and type_name in (*LONG, "LTIME"):
+        return int(value)
+    if isinstance(value, str) and type_name in ("REAL", "LREAL"):
+        return float(value)
+    return value
+
+
+def refused(error: S7RequestError) -> Exception:
+    """What a failed write says. The library has the server's error in its message only."""
+    text = str(error.__cause__ or error)
+    found = re.search(r"(?:error|return value) (\d+)$", text)
+    return Refused(int(found[1]), text) if found else error
+
+
+def on_this_machine(host: str) -> bool:
+    """A loopback address, or the name that Docker has for its host."""
+    if host in ("localhost", "host.docker.internal"):
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
 class Session:
     """One session, and the steps of a fixture on it."""
 
-    def __init__(self, host: str, port: int, pin: str, timeout: float) -> None:
+    def __init__(
+        self, host: str, port: int, pin: str, timeout: float, listed: frozenset[str]
+    ) -> None:
+        self._listed = listed
         self._target = (host, port, pin, timeout)
         self.client = self._open(pin)
 
@@ -171,6 +229,41 @@ class Session:
     def do_read(self, expected: dict[str, Any], doc: dict[str, Any]) -> None:
         doc["values"] = self._values(self.client, expected)
 
+    def _may_send(self, expected: dict[str, Any]) -> None:
+        if expected["name"] not in self._listed and not expected.get("unlisted"):
+            raise NotSent(f"{expected['name']} is not in the list of writable values")
+
+    def do_write(self, expected: dict[str, Any], doc: dict[str, Any]) -> None:
+        """One value by name, with the type that the server gave for it."""
+        self._may_send(expected)
+        try:
+            self.client.write_value(expected["name"], native(expected["value"], expected["type"]))
+        except (TypeError, ValueError) as error:
+            raise NotSent(str(error)) from error
+        except S7ReturnValueError:
+            raise
+        except S7RequestError as error:
+            raise refused(error) from error
+
+    def do_write_address(self, expected: dict[str, Any], doc: dict[str, Any]) -> None:
+        """One value at the address of a name, with the type and the checksum of the fixture."""
+        if expected["type"] not in DataType.__members__:
+            raise Unsupported(f"the library has no type {expected['type']} for a value")
+        self._may_send(expected)
+        tag = self.client.resolve_tag(expected["name"])
+        try:
+            self.client.write_symbolic(
+                tag.access_area,
+                list(tag.lids),
+                pack(expected["type"], expected["value"]),
+                expected.get("checksum", 0),
+                datatype=DataType[expected["type"]],
+            )
+        except S7ReturnValueError:
+            raise
+        except S7RequestError as error:
+            raise refused(error) from error
+
     def do_concurrent_read(self, expected: dict[str, Any], doc: dict[str, Any]) -> None:
         def one(_: int) -> list[dict[str, Any]]:
             client = self._open(self._target[2])
@@ -210,9 +303,13 @@ def run(args: list[str]) -> int:
         fixture = load(options.fixture)
     except (OSError, ValueError) as error:
         raise UsageError(f"cannot read fixture {options.fixture}: {error}") from error
+    if any(e["operation"] in WRITES for e in fixture["expectations"]) and not on_this_machine(
+        options.host
+    ):
+        raise UsageError("a fixture with writes is for a server on this machine: --host 127.0.0.1")
     steps: list[dict[str, Any]] = []
     doc: dict[str, Any] = {
-        "schemaVersion": "1.0",
+        "schemaVersion": "1.1",
         "document": "plus-client-result",
         "implementation": implementation(),
         "operation": "plus-run-fixture",
@@ -221,7 +318,13 @@ def run(args: list[str]) -> int:
     }
 
     def play() -> None:
-        session = Session(options.host, options.port, options.pin, options.timeout_ms / 1000)
+        session = Session(
+            options.host,
+            options.port,
+            options.pin,
+            options.timeout_ms / 1000,
+            writable(fixture),
+        )
         try:
             for index, expected in enumerate(fixture["expectations"]):
                 step: dict[str, Any] = {"index": index, "operation": expected["operation"]}

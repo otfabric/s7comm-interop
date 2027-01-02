@@ -284,7 +284,24 @@ are not independent of each other:
 | Already tested against each other | monindo tested its client and its server for S7comm-plus against s7commplus-python on 2026-12-30, and every check passed (`docs/reference/compatibility.md` of [the client](https://github.com/monindo/s7comm-java-client/blob/de97b97183e895ef9d96cb96c2e98899b9c3853e/docs/reference/compatibility.md) and [the server](https://github.com/monindo/s7comm-java-server/blob/db2ae8efe70270737a3b58807827f77f26b648c6/docs/reference/compatibility.md)). So the passes between the two partly repeat what was done there |
 
 A pass says that a client works with that server. It does not say that a CPU answers
-in the same way. Nothing here was compared with a controller.
+in the same way. Nothing here was run against a controller. For [writes](#writes), the
+form of the replies was compared with recordings of one CPU, made by others.
+
+**The matrix.** In each row a pass has the same weight: two programs with shared sources
+agree.
+
+| Feature | java client, java server | java client, plus-python server | plus-python client, java server | plus-python client, plus-python server | Shared sources | Recorded from a CPU |
+| --- | --- | --- | --- | --- | --- | --- |
+| Session, blocks, types, reads | pass | pass | pass | pass | yes | the types of `recorded-structures` only |
+| Write of Bool, integers, bit strings, Real, LReal | pass | pass | pass | pass | yes | no |
+| Write of Time, LTime | pass | no such type | pass | no such type | yes | no |
+| Write of an element or a member | pass | pass, replayed types | pass | pass, replayed types | yes, and in `write-structures-replayed` one is the source of the other | no |
+| Write to a value that is not listed: refused | pass | pass | pass | pass | no: each server has a list of this harness | no |
+| Write of another type: refused | the client sends none | the client sends none | pass | known difference | yes | yes: error -2 |
+| Write with a wrong checksum: refused | the client sends none | the client sends none | pass | known difference | yes | no |
+| NaN and infinity: the client refuses | pass | pass | known difference | known difference | no | no |
+| The answer never comes | pass | pass | pass | pass | no: made by the adapters | no |
+| The connection ends after a write | the server cannot | pass | the server cannot | pass | no: made by the adapters | no |
 
 **Known differences** ([tests/known-plus-differences.tsv](../tests/known-plus-differences.tsv)):
 
@@ -294,6 +311,42 @@ in the same way. Nothing here was compared with a controller.
 | Access level 4 without a password | The list of blocks is refused | The level is reported, and nothing is refused. We have no evidence from a CPU for either, so this stays open |
 | A session without TLS | The connection is closed, and the library logs that it refused a client without TLS | Answered |
 | Name of a tag in the markers | `Alarm` | The client says `MArea.Alarm`; the values are the same |
+| A wrong checksum of the symbol in a write | Refused (`0x8020AB001992FFEF`, error -17) | The server reads it and does not compare it, and stores the value. What a CPU does is reported by others and not recorded, so this stays open |
+| A value of another type in a write | Refused (`0x8020AB001992FFFE`, error -2) | The server compares the length only: a DWord is stored in a Real. Another length is refused with its one error, `0x8104`. Recorded replies of a CPU refuse a wrong type with error -2, also for a type of the same length |
+| NaN and the infinities | The client refuses them, unless the application permits it | The client sends them, and its source says that a PLC stores them |
+
+### Writes
+
+The tests of s7commplus-python have [five replies to writes](https://github.com/gijzelaerr/s7commplus-python/blob/d8dd2a1546e5238cee3a6fbd71e2dea9536b0ec0/tests/test_s7_unit.py#L571) from a CPU 1512C-1 PN with
+firmware V2.9, recorded by others over TLS. Each request had two or three items, and a bad one had
+a wrong type. On 2027-01-02 we sent requests of the same form to both servers and
+compared the octets. The fixtures write one value at a time, so this is no test of `make plus-interop`:
+
+| | The recorded CPU | java server | plus-python server |
+| --- | --- | --- | --- |
+| Every item good | return value 0, no list | the same | the same |
+| One or more items refused, return value | not 0: `0x202C800000E50013` | not 0: `0x20278000009A0013`. The low 16 bits, 19, are the same | **0**, although items were refused |
+| List of the refused items | number from 1 and an error, then 0 | the same form | the same form |
+| Error of an item with a wrong type | `0x800989001176FFFE`: -2 | `0x8020AB001992FFFE`: -2 | `0x8104`, for every reason |
+| The good items beside a bad one | no error is listed for them | no error is listed, and they are written | no error is listed, and they are written |
+| Wrong type of the same length | refused | refused | stored |
+
+So a client that looks at the return value only takes a refused write on the
+plus-python server for a success. Neither server has the high bits of the recorded CPU.
+Nothing is recorded, to our knowledge, for a value that may not be written, for a wrong checksum
+and for a name that is gone. The errors of the Java server for these (-100, -17, and
+`0xFF01` in the low bits) are its own word.
+
+**What a server adds for this harness.** Both servers refuse what the fixture does not
+list with what their library has for it: the access policy and the write handler in Java, and a
+subclass of the emulator in Python, because that library has a switch for a whole block
+only ([ADR 0007](adr/0007-s7commplus-suite.md#addition-of-2027-01-02-writes)). The two
+faults are ours as well.
+
+**What no fixture can do yet,** because neither library has a way to it: an answer with
+the number of another request, half an answer, and a refusal without a list of items. A
+consumer needs a simulated server of its own for these. An answer that comes after the
+client stopped waiting is possible with both, and has no fixture yet.
 
 **Not in a fixture, because the servers differ or one cannot do it:**
 

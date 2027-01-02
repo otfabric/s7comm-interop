@@ -2,7 +2,10 @@
 // Copyright (C) 2027 OT Fabric. Part of the java adapter of s7comm-interop; see ../../../../LICENSE.
 package io.otfabric.s7interop;
 
+import com.monindo.protocol.s7comm.S7SymbolException;
+import com.monindo.protocol.s7comm.S7Type;
 import com.monindo.protocol.s7comm.S7Value;
+import com.monindo.protocol.s7comm.S7ValueException;
 import com.monindo.protocol.s7comm.client.S7Client;
 import com.monindo.protocol.s7comm.client.plus.DataBlock;
 import com.monindo.protocol.s7comm.client.plus.PlusLimits;
@@ -14,14 +17,30 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
-/** The client role for S7comm-plus: over TLS, with a pinned certificate, without a password. It only reads. */
+/**
+ * The client role for S7comm-plus: over TLS, with a pinned certificate, without a password.
+ *
+ * <p>It writes what a fixture says, and only that: no option names a value to write. It sends nothing for a value that the fixture
+ * does not list as writable, and it plays a fixture with writes against this machine only. It is a test of simulators and no tool
+ * for a plant.
+ */
 final class PlusClient {
 
+    private static final Set<String> WRITES = Set.of("write", "write-address");
+
     private PlusClient() {
+    }
+
+    /** A loopback address, or the name that Docker has for its host. */
+    static boolean onThisMachine(String host) {
+        return host.equals("localhost") || host.equals("host.docker.internal") || host.equals("::1")
+                || host.matches("127(\\.[0-9]{1,3}){3}");
     }
 
     static int run(Client.Target t, Map<String, String> options) {
@@ -30,8 +49,13 @@ final class PlusClient {
             throw new Main.UsageException("--pin is not the SHA-256 of a certificate, 64 lower-case hexadecimal digits");
         }
         Map<String, Object> fixture = Client.fixture(options.get("fixture"), "s7comm-interop-plus-fixture");
+        if (Json.objects(fixture, "expectations").stream().anyMatch(e -> WRITES.contains(Json.text(e, "operation")))
+                && !onThisMachine(t.host())) {
+            throw new Main.UsageException("a fixture with writes is for a server on this machine: --host 127.0.0.1");
+        }
+        List<?> writable = Json.object(fixture.get("server")).get("writable") instanceof List<?> l ? l : List.of();
         Map<String, Object> doc = new LinkedHashMap<>();
-        doc.put("schemaVersion", "1.0");
+        doc.put("schemaVersion", "1.1");
         doc.put("document", "plus-client-result");
         doc.put("implementation", About.implementation());
         doc.put("operation", "plus-run-fixture");
@@ -47,7 +71,7 @@ final class PlusClient {
                     step.put("index", index++);
                     step.put("operation", e.get("operation"));
                     steps.add(step);
-                    Client.note(step, () -> step(t, pin, client, e, step));
+                    Client.note(step, () -> step(t, pin, client, e, step, writable));
                 }
             } finally {
                 client[0].close();
@@ -62,6 +86,9 @@ final class PlusClient {
         PlusLimits d = PlusLimits.defaults();
         // The weakest protection of a session stays the default of the library: TLS.
         S7PlusClient client = S7PlusClient.builder(t.host()).port(t.port()).trustCertificate(pin)
+                // An element of an array and a member of a structure have no checksum that the library knows, and the
+                // emulator of s7commplus-python has none at all. The library does not write such a value without this.
+                .allowUncheckedWrites(true)
                 .limits(new PlusLimits(t.timeout(), t.timeout(), t.timeout(), d.answerOctets(), d.queuedRequests(),
                         d.listedSymbols(), d.browseStep(), d.subscriptions(), d.quietCheck()))
                 .build();
@@ -74,7 +101,8 @@ final class PlusClient {
         }
     }
 
-    private static void step(Client.Target t, String pin, S7PlusClient[] client, Map<String, Object> e, Map<String, Object> step) {
+    private static void step(Client.Target t, String pin, S7PlusClient[] client, Map<String, Object> e, Map<String, Object> step,
+            List<?> writable) {
         switch (Json.text(e, "operation")) {
             case "session" -> {
                 SessionInfo i = S7Client.await(client[0].connect());
@@ -108,8 +136,30 @@ final class PlusClient {
             }
             case "read" -> step.put("values", values(client[0], names(e)));
             case "concurrent-read" -> concurrent(t, pin, e, step);
+            case "write" -> write(client[0], e, writable);
+            case "write-address" -> throw new Client.Unsupported("the library always sends its own type and checksum");
             case "type-by-number" -> throw new Client.Unsupported("the library asks for all types at once, never for one");
             default -> throw new Client.Unsupported("unknown fixture operation");
+        }
+    }
+
+    /** One value by name. What the library refuses before it sends anything is not-sent. */
+    private static void write(S7PlusClient client, Map<String, Object> e, List<?> writable) {
+        String name = Json.text(e, "name");
+        if (!writable.contains(name) && !Boolean.TRUE.equals(e.get("unlisted"))) {
+            throw new Client.NotSent(name + " is not in the list of writable values");
+        }
+        try {
+            S7Client.await(client.write(name, Values.of(S7Type.parse(Json.text(e, "type")), e.get("value"))));
+        } catch (S7ValueException refused) {
+            throw new Client.NotSent(refused.getMessage());
+        } catch (CompletionException failed) {
+            throw failed.getCause() instanceof S7ValueException refused ? new Client.NotSent(refused.getMessage()) : failed;
+        } catch (S7SymbolException refused) {
+            if (refused.reason() == S7SymbolException.Reason.PROGRAM_NOT_CHECKED) {
+                throw new Client.NotSent(refused.getMessage());
+            }
+            throw refused;
         }
     }
 

@@ -1,0 +1,90 @@
+{
+  "format": "s7comm-interop-plus-fixture",
+  "schemaVersion": "1.1",
+  "id": "write-durations",
+  "description": "Writes of Time, in milliseconds, and LTime, in nanoseconds. After each one every value of the block is read again.",
+  "requires": [
+    "plus.session",
+    "plus.read",
+    "plus.write",
+    "plus.durations"
+  ],
+  "server": {
+    "device": "1;6ES7 512-1DK01-0AB0 ;V2.9",
+    "accessLevel": 0,
+    "writable": ["Durations.Time", "Durations.LTime"],
+    "blocks": [
+      {
+        "number": 1,
+        "name": "Durations",
+        "members": [
+          {"name": "Before", "type": "WORD", "value": 21845},
+          {"name": "Time", "type": "TIME", "value": -1500},
+          {"name": "LTime", "type": "LTIME", "value": "1500000"},
+          {"name": "After", "type": "WORD", "value": 43690}
+        ]
+      }
+    ]
+  },
+  "expectations": [
+    {
+      "operation": "read",
+      "values": [
+        {"name": "Durations.Before", "type": "WORD", "value": 21845},
+        {"name": "Durations.Time", "type": "TIME", "value": -1500},
+        {"name": "Durations.LTime", "type": "LTIME", "value": "1500000"},
+        {"name": "Durations.After", "type": "WORD", "value": 43690}
+      ]
+    },
+    {"operation": "write", "name": "Durations.Time", "type": "TIME", "value": 2147483647},
+    {
+      "operation": "read",
+      "values": [
+        {"name": "Durations.Before", "type": "WORD", "value": 21845},
+        {"name": "Durations.Time", "type": "TIME", "value": 2147483647},
+        {"name": "Durations.LTime", "type": "LTIME", "value": "1500000"},
+        {"name": "Durations.After", "type": "WORD", "value": 43690}
+      ]
+    },
+    {"operation": "write", "name": "Durations.Time", "type": "TIME", "value": -2147483648},
+    {
+      "operation": "read",
+      "values": [
+        {"name": "Durations.Before", "type": "WORD", "value": 21845},
+        {"name": "Durations.Time", "type": "TIME", "value": -2147483648},
+        {"name": "Durations.LTime", "type": "LTIME", "value": "1500000"},
+        {"name": "Durations.After", "type": "WORD", "value": 43690}
+      ]
+    },
+    {"operation": "write", "name": "Durations.Time", "type": "TIME", "value": 0},
+    {
+      "operation": "read",
+      "values": [
+        {"name": "Durations.Before", "type": "WORD", "value": 21845},
+        {"name": "Durations.Time", "type": "TIME", "value": 0},
+        {"name": "Durations.LTime", "type": "LTIME", "value": "1500000"},
+        {"name": "Durations.After", "type": "WORD", "value": 43690}
+      ]
+    },
+    {"operation": "write", "name": "Durations.LTime", "type": "LTIME", "value": "-90061001001000"},
+    {
+      "operation": "read",
+      "values": [
+        {"name": "Durations.Before", "type": "WORD", "value": 21845},
+        {"name": "Durations.Time", "type": "TIME", "value": 0},
+        {"name": "Durations.LTime", "type": "LTIME", "value": "-90061001001000"},
+        {"name": "Durations.After", "type": "WORD", "value": 43690}
+      ]
+    },
+    {"operation": "write", "name": "Durations.LTime", "type": "LTIME", "value": "1000"},
+    {
+      "operation": "read",
+      "values": [
+        {"name": "Durations.Before", "type": "WORD", "value": 21845},
+        {"name": "Durations.Time", "type": "TIME", "value": 0},
+        {"name": "Durations.LTime", "type": "LTIME", "value": "1000"},
+        {"name": "Durations.After", "type": "WORD", "value": 43690}
+      ]
+    }
+  ]
+}

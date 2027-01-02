@@ -29,6 +29,10 @@ disclosure timeline.
   `no-new-privileges`).
 - The S7comm-plus servers make a new certificate at each start, keep its key in the
   container only, and take no password. A client checks the certificate by its SHA-256.
+- A fixture with S7comm-plus writes runs against this machine only. A client refuses
+  every other host, and no option of a command names a value to write
+  ([CONTAINER_CONTRACT.md](docs/CONTAINER_CONTRACT.md#writes)). None of this is a tool
+  for a plant.
 - Upstream Snap7 and `python-snap7` license obligations are tracked in
   `THIRD_PARTY_NOTICES.md`.
 

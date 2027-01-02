@@ -22,3 +22,10 @@ plus.java.*.type-by-number	step 0 type-by-number: the library asks for all types
 plus.*.plus-python.areas	the server does not declare plus.areas	the emulator has data blocks only
 plus.*.plus-python.structures	the server does not declare plus.structures	the emulator has arrays and structures from a recording only
 plus.*.plus-python.text-arrays	the server does not declare plus.structures	the emulator has arrays and structures from a recording only
+plus.*.java.write-recorded-structures	the server does not declare plus.recorded-types	s7comm-java-server takes declared types, and replays none
+plus.*.java.write-structures-replayed	the server does not declare plus.recorded-types	s7comm-java-server takes declared types, and replays none: write-structures is the same block
+plus.*.java.write-disconnect	the server does not declare plus.write-disconnect	s7comm-java-server has no call that ends one connection
+plus.*.plus-python.write-durations	the server does not declare plus.durations	the emulator has no Time and no LTime
+plus.*.plus-python.write-structures	the server does not declare plus.structures	the emulator has arrays and structures from a recording only: write-structures-replayed is the same block
+plus.java.*.write-type	step 1 write-address: the library always sends its own type and checksum; the steps after it are not judged	s7comm-java-client sends the type that the server gave
+plus.java.*.write-checksum	step 1 write-address: the library always sends its own type and checksum; the steps after it are not judged	s7comm-java-client computes the checksum itself

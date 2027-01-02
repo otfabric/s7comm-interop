@@ -21,10 +21,17 @@ file and reads them back.
 | `main`, `about`, `capability` | Commands, capabilities, log, port 102 |
 | `fixture` | The layout of a declared block: the library takes offsets, not declarations |
 | `server` | A fixture on the library's emulator, with a new certificate at each start |
-| `client` | `client plus-run-fixture` |
+| `client` | `client plus-run-fixture`. It writes to this machine only |
 
 The emulator cannot declare arrays and structures. It can replay recorded types,
-which the fixture `recorded-structures` uses.
+which the fixtures `recorded-structures`, `write-recorded-structures` and
+`write-structures-replayed` use.
+
+Writes go to the values that a fixture lists
+([contract](../../docs/CONTAINER_CONTRACT.md#writes)). The library can make a whole block
+read-only and no single value, so `server` has a subclass of the emulator that looks at the
+list first. It overrides `_write_address`, which is not public: the adapter refuses to start
+when a new version of the library does not have it. The library itself is unchanged.
 
 ## Local checks
 

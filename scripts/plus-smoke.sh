@@ -42,7 +42,10 @@ expect 2 "an unknown command" no-such-command
 expect 2 "an unknown client operation" client no-such-operation
 expect 2 "a client without a pin" client plus-run-fixture --host 127.0.0.1 --fixture /fixtures/session.json
 expect 6 "a client without a server" client plus-run-fixture --host 127.0.0.1 --fixture /fixtures/session.json --pin "${pin}"
+expect 2 "a client with a fixture that writes, for another host" \
+  client plus-run-fixture --host controller.invalid --fixture /fixtures/write-refused.json --pin "${pin}"
 log "ok: print-capabilities, version and the client's exit codes"
+log "ok: no writes to another host"
 
 cid=$(start_server "${adapter}" "" does-not-exist)
 code=$("${DOCKER}" wait "${cid}" 2>/dev/null || echo "?")

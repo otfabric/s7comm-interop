@@ -46,7 +46,13 @@ public final class SelfTest {
                 Map.entry(S7Type.UDINT, "4000000000"), Map.entry(S7Type.SINT, "-5"),
                 Map.entry(S7Type.ULINT, "\"18446744073709551615\""), Map.entry(S7Type.LINT, "\"-9223372036854775808\""),
                 Map.entry(S7Type.LWORD, "\"1311768467463790320\""), Map.entry(S7Type.STRING, "\"hello\""),
-                Map.entry(S7Type.WSTRING, "\"w\u00e4h\""));
+                Map.entry(S7Type.WSTRING, "\"w\u00e4h\""), Map.entry(S7Type.TIME, "-1500"),
+                Map.entry(S7Type.LTIME, "\"-1500000001\""));
+        for (String text64 : List.of("\"NaN\"", "\"Infinity\"", "\"-Infinity\"")) {
+            for (S7Type type : List.of(S7Type.REAL, S7Type.LREAL)) {
+                same("value of " + type, text64, Json.write(Values.json(Values.of(type, Json.parse(text64)), false)));
+            }
+        }
         values.forEach((type, json) -> same("value of " + type, Json.parse(json),
                 Json.parse(Json.write(Values.json(Values.of(type, Json.parse(json)), false)))));
         same("an array", "[1,-2]", Json.write(Values.json(Values.of(S7Type.INT, Json.parse("[1,-2]")), true)));
@@ -57,6 +63,10 @@ public final class SelfTest {
                 List.of("run-fixture", "--host", "h", "--fixture", "/does/not/exist"),
                 List.of("plus-run-fixture", "--host", "h", "--fixture", "f", "--pin", "ABC"))) {
             refused("client " + bad, Main.UsageException.class, () -> Client.run(bad));
+        }
+        for (Map.Entry<String, Boolean> host : Map.of("127.0.0.1", true, "localhost", true, "host.docker.internal", true, "::1", true,
+                "192.168.0.1", false, "127.0.0.1.example.com", false, "plc", false, "0.0.0.0", false).entrySet()) {
+            same("on this machine: " + host.getKey(), host.getValue(), PlusClient.onThisMachine(host.getKey()));
         }
         if (failures > 0) {
             System.exit(1);

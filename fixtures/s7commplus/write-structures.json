@@ -1,0 +1,172 @@
+{
+  "format": "s7comm-interop-plus-fixture",
+  "schemaVersion": "1.1",
+  "id": "write-structures",
+  "description": "Writes of an element of an array, of members of a structure and of a direct member. BindingMarker is five numbers that no client may write; they mean nothing here.",
+  "requires": [
+    "plus.session",
+    "plus.read",
+    "plus.write",
+    "plus.structures"
+  ],
+  "server": {
+    "device": "1;6ES7 512-1DK01-0AB0 ;V2.9",
+    "accessLevel": 0,
+    "writable": ["Line.Speeds[2]", "Line.Motor.On", "Line.Motor.Level", "Line.Count"],
+    "blocks": [
+      {
+        "number": 1,
+        "name": "Line",
+        "members": [
+          {
+            "name": "BindingMarker",
+            "type": "DWORD",
+            "bounds": [0, 4],
+            "value": [1112359506, 1, 2, 287454020, 2864434397]
+          },
+          {"name": "Speeds", "type": "INT", "bounds": [1, 3], "value": [10, 20, 30]},
+          {
+            "name": "Motor",
+            "type": "STRUCT",
+            "members": [{"name": "On", "type": "BOOL", "value": false}, {"name": "Level", "type": "REAL", "value": 1.5}]
+          },
+          {"name": "Count", "type": "DINT", "value": 7}
+        ]
+      }
+    ]
+  },
+  "expectations": [
+    {
+      "operation": "read",
+      "values": [
+        {"name": "Line.BindingMarker[0]", "type": "DWORD", "value": 1112359506},
+        {"name": "Line.BindingMarker[1]", "type": "DWORD", "value": 1},
+        {"name": "Line.BindingMarker[2]", "type": "DWORD", "value": 2},
+        {"name": "Line.BindingMarker[3]", "type": "DWORD", "value": 287454020},
+        {"name": "Line.BindingMarker[4]", "type": "DWORD", "value": 2864434397},
+        {"name": "Line.Speeds[1]", "type": "INT", "value": 10},
+        {"name": "Line.Speeds[2]", "type": "INT", "value": 20},
+        {"name": "Line.Speeds[3]", "type": "INT", "value": 30},
+        {"name": "Line.Motor.On", "type": "BOOL", "value": false},
+        {"name": "Line.Motor.Level", "type": "REAL", "value": 1.5},
+        {"name": "Line.Count", "type": "DINT", "value": 7}
+      ]
+    },
+    {"operation": "write", "name": "Line.Speeds[2]", "type": "INT", "value": -20},
+    {
+      "operation": "read",
+      "values": [
+        {"name": "Line.BindingMarker[0]", "type": "DWORD", "value": 1112359506},
+        {"name": "Line.BindingMarker[1]", "type": "DWORD", "value": 1},
+        {"name": "Line.BindingMarker[2]", "type": "DWORD", "value": 2},
+        {"name": "Line.BindingMarker[3]", "type": "DWORD", "value": 287454020},
+        {"name": "Line.BindingMarker[4]", "type": "DWORD", "value": 2864434397},
+        {"name": "Line.Speeds[1]", "type": "INT", "value": 10},
+        {"name": "Line.Speeds[2]", "type": "INT", "value": -20},
+        {"name": "Line.Speeds[3]", "type": "INT", "value": 30},
+        {"name": "Line.Motor.On", "type": "BOOL", "value": false},
+        {"name": "Line.Motor.Level", "type": "REAL", "value": 1.5},
+        {"name": "Line.Count", "type": "DINT", "value": 7}
+      ]
+    },
+    {"operation": "write", "name": "Line.Motor.Level", "type": "REAL", "value": -2.5},
+    {
+      "operation": "read",
+      "values": [
+        {"name": "Line.BindingMarker[0]", "type": "DWORD", "value": 1112359506},
+        {"name": "Line.BindingMarker[1]", "type": "DWORD", "value": 1},
+        {"name": "Line.BindingMarker[2]", "type": "DWORD", "value": 2},
+        {"name": "Line.BindingMarker[3]", "type": "DWORD", "value": 287454020},
+        {"name": "Line.BindingMarker[4]", "type": "DWORD", "value": 2864434397},
+        {"name": "Line.Speeds[1]", "type": "INT", "value": 10},
+        {"name": "Line.Speeds[2]", "type": "INT", "value": -20},
+        {"name": "Line.Speeds[3]", "type": "INT", "value": 30},
+        {"name": "Line.Motor.On", "type": "BOOL", "value": false},
+        {"name": "Line.Motor.Level", "type": "REAL", "value": -2.5},
+        {"name": "Line.Count", "type": "DINT", "value": 7}
+      ]
+    },
+    {"operation": "write", "name": "Line.Motor.On", "type": "BOOL", "value": true},
+    {
+      "operation": "read",
+      "values": [
+        {"name": "Line.BindingMarker[0]", "type": "DWORD", "value": 1112359506},
+        {"name": "Line.BindingMarker[1]", "type": "DWORD", "value": 1},
+        {"name": "Line.BindingMarker[2]", "type": "DWORD", "value": 2},
+        {"name": "Line.BindingMarker[3]", "type": "DWORD", "value": 287454020},
+        {"name": "Line.BindingMarker[4]", "type": "DWORD", "value": 2864434397},
+        {"name": "Line.Speeds[1]", "type": "INT", "value": 10},
+        {"name": "Line.Speeds[2]", "type": "INT", "value": -20},
+        {"name": "Line.Speeds[3]", "type": "INT", "value": 30},
+        {"name": "Line.Motor.On", "type": "BOOL", "value": true},
+        {"name": "Line.Motor.Level", "type": "REAL", "value": -2.5},
+        {"name": "Line.Count", "type": "DINT", "value": 7}
+      ]
+    },
+    {"operation": "write", "name": "Line.Count", "type": "DINT", "value": -8},
+    {
+      "operation": "read",
+      "values": [
+        {"name": "Line.BindingMarker[0]", "type": "DWORD", "value": 1112359506},
+        {"name": "Line.BindingMarker[1]", "type": "DWORD", "value": 1},
+        {"name": "Line.BindingMarker[2]", "type": "DWORD", "value": 2},
+        {"name": "Line.BindingMarker[3]", "type": "DWORD", "value": 287454020},
+        {"name": "Line.BindingMarker[4]", "type": "DWORD", "value": 2864434397},
+        {"name": "Line.Speeds[1]", "type": "INT", "value": 10},
+        {"name": "Line.Speeds[2]", "type": "INT", "value": -20},
+        {"name": "Line.Speeds[3]", "type": "INT", "value": 30},
+        {"name": "Line.Motor.On", "type": "BOOL", "value": true},
+        {"name": "Line.Motor.Level", "type": "REAL", "value": -2.5},
+        {"name": "Line.Count", "type": "DINT", "value": -8}
+      ]
+    },
+    {
+      "operation": "write",
+      "name": "Line.BindingMarker[1]",
+      "type": "DWORD",
+      "value": 99,
+      "unlisted": true,
+      "outcome": "refused"
+    },
+    {
+      "operation": "read",
+      "values": [
+        {"name": "Line.BindingMarker[0]", "type": "DWORD", "value": 1112359506},
+        {"name": "Line.BindingMarker[1]", "type": "DWORD", "value": 1},
+        {"name": "Line.BindingMarker[2]", "type": "DWORD", "value": 2},
+        {"name": "Line.BindingMarker[3]", "type": "DWORD", "value": 287454020},
+        {"name": "Line.BindingMarker[4]", "type": "DWORD", "value": 2864434397},
+        {"name": "Line.Speeds[1]", "type": "INT", "value": 10},
+        {"name": "Line.Speeds[2]", "type": "INT", "value": -20},
+        {"name": "Line.Speeds[3]", "type": "INT", "value": 30},
+        {"name": "Line.Motor.On", "type": "BOOL", "value": true},
+        {"name": "Line.Motor.Level", "type": "REAL", "value": -2.5},
+        {"name": "Line.Count", "type": "DINT", "value": -8}
+      ]
+    },
+    {
+      "operation": "write",
+      "name": "Line.Speeds[3]",
+      "type": "INT",
+      "value": 99,
+      "unlisted": true,
+      "outcome": "refused"
+    },
+    {
+      "operation": "read",
+      "values": [
+        {"name": "Line.BindingMarker[0]", "type": "DWORD", "value": 1112359506},
+        {"name": "Line.BindingMarker[1]", "type": "DWORD", "value": 1},
+        {"name": "Line.BindingMarker[2]", "type": "DWORD", "value": 2},
+        {"name": "Line.BindingMarker[3]", "type": "DWORD", "value": 287454020},
+        {"name": "Line.BindingMarker[4]", "type": "DWORD", "value": 2864434397},
+        {"name": "Line.Speeds[1]", "type": "INT", "value": 10},
+        {"name": "Line.Speeds[2]", "type": "INT", "value": -20},
+        {"name": "Line.Speeds[3]", "type": "INT", "value": 30},
+        {"name": "Line.Motor.On", "type": "BOOL", "value": true},
+        {"name": "Line.Motor.Level", "type": "REAL", "value": -2.5},
+        {"name": "Line.Count", "type": "DINT", "value": -8}
+      ]
+    }
+  ]
+}

@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 from importlib import metadata
 from typing import Any
 
-ADAPTER_VERSION = "0.1.0"
+ADAPTER_VERSION = "0.2.0"
 # The commit of the release's tag. The image has the wheel of that release from
 # PyPI, pinned by its hash in requirements.txt.
 UPSTREAM_VERSION = "0.11.0"
@@ -22,10 +22,22 @@ _BOTH = [
     "plus.session",
     "plus.structures",
     "plus.type-by-number",
+    "plus.write",
 ]
 # The server cannot declare arrays or structures, so it replays recorded ones.
-SERVER = sorted({*_BOTH, "plus.other-blocks", "plus.recorded-types"} - {"plus.structures"})
-CLIENT = sorted({*_BOTH, "plus.access-refused", "plus.areas"})
+SERVER = sorted(
+    {
+        *_BOTH,
+        "plus.other-blocks",
+        "plus.recorded-types",
+        "plus.write-disconnect",
+        "plus.write-no-answer",
+    }
+    - {"plus.structures"}
+)
+CLIENT = sorted(
+    {*_BOTH, "plus.access-refused", "plus.areas", "plus.durations", "plus.write-address"}
+)
 OPERATIONS = ["plus-run-fixture"]
 
 

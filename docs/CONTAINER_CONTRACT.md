@@ -1,6 +1,6 @@
 # Container contract
 
-Contract version **1.3** (`contract_version` in [versions.yaml](../versions.yaml)). It records what the images do today: the independent references `ghcr.io/otfabric/s7comm-interop-native` (Snap7) and `ghcr.io/otfabric/s7comm-interop-python` (python-snap7), and our own `ghcr.io/otfabric/s7comm-interop-otfabric` (go-s7comm server, see [Our own stack](#our-own-stack-otfabric)). Without arguments an image is a server. Since 1.2 the two references are clients too: see [Commands](#commands). Since 1.3 two more images follow it that are built locally and not published: `s7comm-interop-java` and `s7comm-interop-plus-python`, with a suite for [S7comm-plus](#s7comm-plus). Nothing changed for the published images.
+Contract version **1.4** (`contract_version` in [versions.yaml](../versions.yaml)). It records what the images do today: the independent references `ghcr.io/otfabric/s7comm-interop-native` (Snap7) and `ghcr.io/otfabric/s7comm-interop-python` (python-snap7), and our own `ghcr.io/otfabric/s7comm-interop-otfabric` (go-s7comm server, see [Our own stack](#our-own-stack-otfabric)). Without arguments an image is a server. Since 1.2 the two references are clients too: see [Commands](#commands). Since 1.3 two more images follow it that are built locally and not published: `s7comm-interop-java` and `s7comm-interop-plus-python`, with a suite for [S7comm-plus](#s7comm-plus). Since 1.4 that suite has [writes](#writes). Nothing changed for the published images in 1.3 and 1.4.
 
 ## Commands
 
@@ -82,15 +82,36 @@ In the references the capability is permitted to the executable, not effective, 
 Added in 1.3, for the images `java` and `plus-python`.
 
 - **Server.** `SNAP_INTEROP_FIXTURE` is a file of `fixtures/s7commplus/`. The server makes a certificate at each start, and `server_ready` has its SHA-256 as `certificate_sha256`. It takes no password. A server that refuses a session without TLS closes the connection and logs the event `security_refused`, with the library's own words as `detail`.
-- **Client.** `client plus-run-fixture --fixture FILE --host HOST --pin SHA256HEX [--port 102] [--timeout-ms 5000]` runs the steps of a fixture with the library's own client and prints one document ([plus-client-result-v1](../schemas/plus-client-result-v1.schema.json)). The client refuses a server with another certificate. It reads and never writes. Mount a writable `/tmp`: s7commplus-python needs one.
-- **Outcomes** of a step: `success`, `refused` with the CPU's `returnValue`, `name-unknown`, `certificate-refused`, `client-unsupported`, and the others of a client document. A client that declares the token of a step does not answer `client-unsupported` there. `certificate-refused` has an `error` that names the SHA-256 of the certificate that the client saw, and `session` has the `tlsVersion`. Exit codes are those of the other client operations.
+- **Client.** `client plus-run-fixture --fixture FILE --host HOST --pin SHA256HEX [--port 102] [--timeout-ms 5000]` runs the steps of a fixture with the library's own client and prints one document ([plus-client-result-v1](../schemas/plus-client-result-v1.schema.json)). The client refuses a server with another certificate. It reads, and writes only as [Writes](#writes) says. Mount a writable `/tmp`: s7commplus-python needs one.
+- **Outcomes** of a step: `success`, `refused` with the CPU's `returnValue`, `name-unknown`, `certificate-refused`, `client-unsupported`, `not-sent` (since 1.4: refused before anything was sent), and the others of a client document. A client that declares the token of a step does not answer `client-unsupported` there. `certificate-refused` has an `error` that names the SHA-256 of the certificate that the client saw, and `session` has the `tlsVersion`. Exit codes are those of the other client operations.
 - **Capabilities** have the prefix `plus.` ([CAPABILITIES.md](CAPABILITIES.md#s7comm-plus)).
 
 The Java image serves both suites: the format of the fixture chooses.
 
+### Writes
+
+Added in 1.4. They test a client and a server against each other. **They are no tool for a plant**, and no part of them is meant for a controller.
+
+What a fixture says (`schemaVersion` 1.1, [FIXTURES.md](FIXTURES.md#writes)): `server.writable` lists the full name of each value that may be written, and `server.writeFaults` what goes wrong after the server got a write. A fixture without them is served as before, and its server takes no write.
+
+- **Server.** It refuses a write to every value that `writable` does not list, and the value keeps what it had. It logs `write_asked` for each item of a write, with `name` and `stored`, and `write_fault` with `name` and `fault` for a fault. A write that the library refuses before it knows the name may have no line.
+  - `no-answer`: the server sends nothing for the request. The connection stays open.
+  - `disconnect`: the server closes the connection without an answer.
+  - `stored` says for both whether the value has changed. A client cannot know.
+- **Client.** The step `write` writes one value by its name with the call that the library has for it. The step `write-address` sends the type and the checksum of the fixture to the address of a name, past the checks of the library. An adapter never repeats a write.
+- **Outcomes.** `success`, `refused` with `returnValue`, `name-unknown`, `not-sent`, `timeout` and `transport-failure`. After the last two nobody knows whether the value has changed.
+
+How the commands keep a write within the harness:
+
+1. A write comes from a step of a fixture. No option, no variable and no argument names a value or a number to write.
+2. A client sends nothing for a value that `writable` does not list: `not-sent`. The one exception is a step with `unlisted: true`, which tests that the server refuses. `make validate` accepts it only where the fixture expects `refused`.
+3. A client takes a fixture with writes only for a server on this machine: `--host` is a loopback address, `localhost` or `host.docker.internal`. Every other host is a usage error (exit 2) before it connects.
+4. It needs the SHA-256 of the certificate, which a server of this harness makes at each start, and logs. So a client that was given the line of such a server does not write to another one, also when something else answers on the port.
+5. `scripts/plus-interop.sh` gives the client the network of the server's container, and compares the `write_asked` lines of the server with the steps of the fixture. A write that no step asks for, a write that is sent twice and a `not-sent` that was sent are failures.
+
 ## Log
 
-One JSON object per line with `timestamp`, `level`, `implementation`, `event`, `fixture_id`, `adapter_version` and event fields. Events include `server_starting`, `server_ready` and `fatal_error`, and `security_refused` for S7comm-plus.
+One JSON object per line with `timestamp`, `level`, `implementation`, `event`, `fixture_id`, `adapter_version` and event fields. Events include `server_starting`, `server_ready` and `fatal_error`, and `security_refused`, `write_asked` and `write_fault` for S7comm-plus.
 
 ## Exit codes
 

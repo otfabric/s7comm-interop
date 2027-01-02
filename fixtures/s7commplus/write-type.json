@@ -1,0 +1,78 @@
+{
+  "format": "s7comm-interop-plus-fixture",
+  "schemaVersion": "1.1",
+  "id": "write-type",
+  "description": "A value of another type, sent past the checks of a client library: of another length and of the same length. Recorded replies of a CPU 1512C-1 PN V2.9 refuse a wrong type with the error -2.",
+  "requires": [
+    "plus.session",
+    "plus.read",
+    "plus.write"
+  ],
+  "server": {
+    "device": "1;6ES7 512-1DK01-0AB0 ;V2.9",
+    "accessLevel": 0,
+    "writable": ["Types.Int", "Types.Real"],
+    "blocks": [
+      {
+        "number": 1,
+        "name": "Types",
+        "members": [
+          {"name": "Int", "type": "INT", "value": 1},
+          {"name": "Real", "type": "REAL", "value": 1.5},
+          {"name": "Guard", "type": "WORD", "value": 43690}
+        ]
+      }
+    ]
+  },
+  "expectations": [
+    {
+      "operation": "read",
+      "values": [
+        {"name": "Types.Int", "type": "INT", "value": 1},
+        {"name": "Types.Real", "type": "REAL", "value": 1.5},
+        {"name": "Types.Guard", "type": "WORD", "value": 43690}
+      ]
+    },
+    {
+      "operation": "write-address",
+      "name": "Types.Int",
+      "type": "BOOL",
+      "value": true,
+      "errorCode": -2,
+      "outcome": "refused"
+    },
+    {
+      "operation": "read",
+      "values": [
+        {"name": "Types.Int", "type": "INT", "value": 1},
+        {"name": "Types.Real", "type": "REAL", "value": 1.5},
+        {"name": "Types.Guard", "type": "WORD", "value": 43690}
+      ]
+    },
+    {"operation": "write-address", "name": "Types.Int", "type": "INT", "value": 5},
+    {
+      "operation": "read",
+      "values": [
+        {"name": "Types.Int", "type": "INT", "value": 5},
+        {"name": "Types.Real", "type": "REAL", "value": 1.5},
+        {"name": "Types.Guard", "type": "WORD", "value": 43690}
+      ]
+    },
+    {
+      "operation": "write-address",
+      "name": "Types.Real",
+      "type": "DWORD",
+      "value": 1075838976,
+      "errorCode": -2,
+      "outcome": "refused"
+    },
+    {
+      "operation": "read",
+      "values": [
+        {"name": "Types.Int", "type": "INT", "value": 5},
+        {"name": "Types.Real", "type": "REAL", "value": 1.5},
+        {"name": "Types.Guard", "type": "WORD", "value": 43690}
+      ]
+    }
+  ]
+}
