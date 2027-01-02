@@ -1,0 +1,71 @@
+{
+  "format": "s7comm-interop-plus-fixture",
+  "schemaVersion": "1.1",
+  "id": "write-disconnect",
+  "description": "The connection ends after a write, without an answer. The server has stored one value and not the other, and a client cannot tell which.",
+  "requires": [
+    "plus.session",
+    "plus.read",
+    "plus.write",
+    "plus.write-disconnect"
+  ],
+  "server": {
+    "device": "1;6ES7 512-1DK01-0AB0 ;V2.9",
+    "accessLevel": 0,
+    "writable": ["Faults.Stored", "Faults.Lost", "Faults.Good"],
+    "writeFaults": [
+      {"name": "Faults.Stored", "fault": "disconnect", "stored": true},
+      {"name": "Faults.Lost", "fault": "disconnect", "stored": false}
+    ],
+    "blocks": [
+      {
+        "number": 1,
+        "name": "Faults",
+        "members": [
+          {"name": "Stored", "type": "INT", "value": 1},
+          {"name": "Lost", "type": "INT", "value": 2},
+          {"name": "Good", "type": "INT", "value": 3}
+        ]
+      }
+    ]
+  },
+  "expectations": [
+    {
+      "operation": "read",
+      "values": [
+        {"name": "Faults.Stored", "type": "INT", "value": 1},
+        {"name": "Faults.Lost", "type": "INT", "value": 2},
+        {"name": "Faults.Good", "type": "INT", "value": 3}
+      ]
+    },
+    {"operation": "write", "name": "Faults.Stored", "type": "INT", "value": 10, "outcome": "transport-failure"},
+    {"operation": "reconnect"},
+    {
+      "operation": "read",
+      "values": [
+        {"name": "Faults.Stored", "type": "INT", "value": 10},
+        {"name": "Faults.Lost", "type": "INT", "value": 2},
+        {"name": "Faults.Good", "type": "INT", "value": 3}
+      ]
+    },
+    {"operation": "write", "name": "Faults.Lost", "type": "INT", "value": 20, "outcome": "transport-failure"},
+    {"operation": "reconnect"},
+    {
+      "operation": "read",
+      "values": [
+        {"name": "Faults.Stored", "type": "INT", "value": 10},
+        {"name": "Faults.Lost", "type": "INT", "value": 2},
+        {"name": "Faults.Good", "type": "INT", "value": 3}
+      ]
+    },
+    {"operation": "write", "name": "Faults.Good", "type": "INT", "value": 30},
+    {
+      "operation": "read",
+      "values": [
+        {"name": "Faults.Stored", "type": "INT", "value": 10},
+        {"name": "Faults.Lost", "type": "INT", "value": 2},
+        {"name": "Faults.Good", "type": "INT", "value": 30}
+      ]
+    }
+  ]
+}

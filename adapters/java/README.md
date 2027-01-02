@@ -25,9 +25,15 @@ gives a classic server, one of `fixtures/s7commplus/` a server for S7comm-plus.
 | `Main`, `About` | Commands, capabilities, log |
 | `Server` | A fixture on the library's server |
 | `Client` | The classic client operations |
-| `PlusClient` | `client plus-run-fixture` |
+| `PlusClient` | `client plus-run-fixture`. It writes to this machine only |
 | `Values`, `Json` | Values of a fixture, JSON |
 | `s7comm-interop-java` | Starts Java. Gives `CAP_NET_BIND_SERVICE` to a server only |
+
+S7comm-plus writes go to the values that a fixture lists
+([contract](../../docs/CONTAINER_CONTRACT.md#writes)), with the access policy and the write
+handler of the library. The client is built with `allowUncheckedWrites`: without it the
+library does not write an element of an array or a member of a structure, because it does not
+know their checksum.
 
 The adapter builds no PDU. Its own tests (`test/`) run in the image build.
 

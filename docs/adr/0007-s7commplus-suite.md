@@ -52,3 +52,29 @@ AGPL-3.0-only.
 - To publish one is a separate decision. It needs an answer about the extracted
   data, and for the Java image the AGPL's offer of the source of that exact build.
 - The contract moves to 1.3. Everything in it is an addition.
+
+## Addition of 2027-01-02: writes
+
+The maintainer accepted on 2027-01-02 to "extend both reference environments for
+controlled interoperability testing, while keeping their shared ancestry explicit in the
+evidence matrix".
+
+- **Only listed values, only servers of this harness.** A fixture lists what may be
+  written. A server refuses the rest, and a client does not send it. The rules that hold
+  this are in the [contract](../CONTAINER_CONTRACT.md#writes). It is no tool for a plant.
+- **Still no password and no login,** and TLS only.
+- **The list of values in `plus-python` is the adapter's.** The emulator can make a whole
+  block read-only and no single value. The adapter is a subclass that looks at the list
+  before it calls the library's own code for a write. That method is not part of the
+  library's public interface, so the adapter checks at its start that it is there. No
+  file of the library is changed.
+- **The Java client writes without the checksum of a symbol where its library asks for
+  a decision about that** (`allowUncheckedWrites`): for elements of arrays and members of structures, for
+  which the library does not know it, and with the emulator, which has none.
+- **Faults use what the libraries have.** A server holds its answer back, or ends the
+  connection. What needs a changed answer or a second protocol stack is not done here:
+  an answer with the wrong number, or a part of an answer.
+- **The evidence stays what it was.** The two share sources, so the same answer from both
+  is not two witnesses. Replies of one CPU to writes are known from a recording of others,
+  and [COMPATIBILITY.md](../COMPATIBILITY.md#writes) compares both servers with them.
+- The contract moves to 1.4. Everything in it is an addition.

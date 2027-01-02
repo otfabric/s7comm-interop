@@ -33,7 +33,7 @@ This repository follows **otfabric/engineering policy 1.11**, profile **interope
 4. Never lower a gate, skip or delete tests to make CI pass.
 5. The release tag equals `interop_version`.
 6. A reference is its unmodified upstream. A patched build is never published as one, and a result with one always says so.
-7. `java` and `plus-python` stay `published: false` until the maintainer decides otherwise. Nothing of their upstreams (keys, constants, dictionaries, code) is copied into this repository, except one recording under MIT with its licence beside it, `fixtures/s7commplus/recordings/types_structures.json`. No adapter offers a password, a login or a session without TLS.
+7. `java` and `plus-python` stay `published: false` until the maintainer decides otherwise. Nothing of their upstreams (keys, constants, dictionaries, code) is copied into this repository, except one recording under MIT with its licence beside it, `fixtures/s7commplus/recordings/types_structures.json`. The other recording there, `types_made_line.json`, was made here: it is the answer of `java` to a question about a block that we made up, so it is no evidence of a CPU. No adapter offers a password, a login or a session without TLS. S7comm-plus writes go only to a server of this harness and only to the values that its fixture lists in `writable`; no command has an option that names a value to write.
 
 ## Commands
 

@@ -18,9 +18,16 @@ import fake_docker
 import interop_result
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-spec = importlib.util.spec_from_file_location("client_results", os.path.join(HERE, "client-results.py"))
-cr = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(cr)
+
+
+def module(name):
+    spec = importlib.util.spec_from_file_location(name.replace("-", "_"), os.path.join(HERE, name + ".py"))
+    loaded = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(loaded)
+    return loaded
+
+
+cr = module("client-results")
 
 SZL = {"id": 17, "index": 0, "recordLength": 2, "recordCount": 1, "dataHex": "0102"}
 
@@ -199,9 +206,7 @@ class Lists(unittest.TestCase):
         self.assertIsNone(cr.expectation(expected, "client.native.native.word-lengths"))
 
     def test_the_expected_list_names_each_result_once(self):
-        spec = importlib.util.spec_from_file_location("validate_fixtures", os.path.join(HERE, "validate-fixtures.py"))
-        validate = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(validate)
+        validate = module("validate-fixtures")
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
             (root / "tests").mkdir()
@@ -231,6 +236,43 @@ class Lists(unittest.TestCase):
                                (cases.replace("plus.session", "plus.read", 1), 1)):
                 (root / "tests" / "plus-cases.tsv").write_text(text)
                 self.assertEqual(len(validate.plus_case_problems(root)), want, text)
+
+    def test_a_fixture_that_writes_looks_at_every_value(self):
+        validate = module("validate-fixtures")
+        path = validate.ROOT / "fixtures" / "s7commplus" / "write-structures.json"
+        text = path.read_text(encoding="utf-8")
+        self.assertEqual(validate.write_problems(json.loads(text)), [])
+
+        def changed(change):
+            fixture = json.loads(text)
+            change(fixture, fixture["expectations"])
+            return "; ".join(validate.write_problems(fixture))
+
+        def forget(name):
+            def change(fixture, steps):
+                for s in steps:
+                    if "values" in s:
+                        s["values"] = [v for v in s["values"] if v["name"] != name]
+            return change
+
+        for change, want in (
+                (lambda f, s: s[2]["values"][0].update(value=5), "step 2 expects other values than the writes before it leave"),
+                (lambda f, s: s[2]["values"].pop(0), "step 2 expects other values"),
+                (forget("Line.BindingMarker[4]"), "step 0 reads other values than the blocks have"),
+                (lambda f, s: s.pop(2), "step 2 writes before the values are read again"),
+                (lambda f, s: s.pop(), "the values are not read after the last write"),
+                (lambda f, s: s.pop(0), "it starts with a read, and then writes"),
+                (lambda f, s: f.update(schemaVersion="1.0"), "writes need schemaVersion 1.1"),
+                (lambda f, s: f["requires"].remove("plus.write"), "writes need schemaVersion 1.1 and plus.write"),
+                (lambda f, s: f["server"]["writable"].append("Line.Gone"), "writable has Line.Gone, which no block has"),
+                (lambda f, s: f["server"]["writable"].append("Line.BindingMarker[1]"), "unlisted is for the refusal"),
+                (lambda f, s: f["server"]["writable"].remove("Line.Count"), "writes Line.Count, which is not writable"),
+                (lambda f, s: f["server"].update(writeFaults=[{"name": "Line.Count", "fault": "no-answer", "stored": True}]),
+                 "expects success, and the fault of Line.Count gives timeout"),
+                (lambda f, s: f["server"].update(writeFaults=[{"name": "Line.Speeds[1]", "fault": "disconnect", "stored": True}]),
+                 "writeFaults has Line.Speeds[1], which is not writable"),
+                (lambda f, s: s[1].update(outcome="timeout"), "step 1 expects timeout, and the fault of Line.Speeds[2] gives None")):
+            self.assertIn(want, changed(change))
 
     def test_the_suites_are_those_of_the_makefile(self):
         text = (cr.ROOT / "Makefile").read_text()

@@ -18,7 +18,11 @@
       "const": "s7comm-interop-plus-fixture"
     },
     "schemaVersion": {
-      "const": "1.0"
+      "description": "1.1 adds writes: writable, writeFaults, the operations write and write-address, and the types TIME and LTIME",
+      "enum": [
+        "1.0",
+        "1.1"
+      ]
     },
     "id": {
       "type": "string",
@@ -120,6 +124,43 @@
               },
               "number": {
                 "type": "integer"
+              }
+            }
+          }
+        },
+        "writable": {
+          "description": "The full names of the values that a client may write. A server refuses every other one, and a client sends nothing for it",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "writeFaults": {
+          "description": "Writes that get no answer: none at all, or the end of the connection. stored says whether the server has the value",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "fault",
+              "stored"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "fault": {
+                "enum": [
+                  "no-answer",
+                  "disconnect"
+                ]
+              },
+              "stored": {
+                "type": "boolean"
               }
             }
           }
@@ -240,6 +281,11 @@
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 7
+                  },
+                  "name": {
+                    "description": "The name in the block, which writable needs",
+                    "type": "string",
+                    "minLength": 1
                   }
                 }
               }
@@ -277,6 +323,8 @@
             "ULINT",
             "LINT",
             "LWORD",
+            "TIME",
+            "LTIME",
             "STRING",
             "WSTRING",
             "STRUCT"
@@ -303,7 +351,7 @@
           }
         },
         "value": {
-          "description": "Integers of 64 bits are decimal texts"
+          "description": "Integers of 64 bits are decimal texts. TIME is in milliseconds, LTIME in nanoseconds as a decimal text"
         },
         "values": {
           "description": "In an array of structures: one value for each structure",
@@ -352,6 +400,8 @@
             "ULINT",
             "LINT",
             "LWORD",
+            "TIME",
+            "LTIME",
             "STRING",
             "WSTRING"
           ]
@@ -366,7 +416,8 @@
             "transport-failure",
             "timeout",
             "protocol-failure",
-            "client-failure"
+            "client-failure",
+            "not-sent"
           ]
         }
       }
@@ -388,7 +439,9 @@
             "browse",
             "read",
             "concurrent-read",
-            "type-by-number"
+            "type-by-number",
+            "write",
+            "write-address"
           ]
         },
         "outcome": {
@@ -400,7 +453,8 @@
             "transport-failure",
             "timeout",
             "protocol-failure",
-            "client-failure"
+            "client-failure",
+            "not-sent"
           ]
         },
         "access": {
@@ -459,6 +513,8 @@
                   "ULINT",
                   "LINT",
                   "LWORD",
+                  "TIME",
+                  "LTIME",
                   "STRING",
                   "WSTRING"
                 ]
@@ -480,8 +536,135 @@
         },
         "block": {
           "type": "integer"
+        },
+        "name": {
+          "description": "write, write-address: the full name of one value",
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "description": "write, write-address: the type that the client gives the value",
+          "enum": [
+            "BOOL",
+            "BYTE",
+            "CHAR",
+            "WORD",
+            "INT",
+            "DWORD",
+            "DINT",
+            "REAL",
+            "LREAL",
+            "USINT",
+            "UINT",
+            "UDINT",
+            "SINT",
+            "ULINT",
+            "LINT",
+            "LWORD",
+            "TIME",
+            "LTIME"
+          ]
+        },
+        "value": {
+          "description": "As in a member. NaN, Infinity and -Infinity are texts"
+        },
+        "unlisted": {
+          "description": "Send a write although the value is not in writable. Only for a step that asks for the refusal",
+          "const": true
+        },
+        "checksum": {
+          "description": "write-address: the checksum of the symbol in the request. 0 and none: do not compare",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "errorCode": {
+          "description": "The low 16 bits of the error of a refused write, signed. Only where a reply of a CPU is recorded",
+          "type": "integer",
+          "minimum": -32768,
+          "maximum": -1
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "enum": [
+                  "write",
+                  "write-address"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "name",
+              "type",
+              "value"
+            ]
+          },
+          "else": {
+            "properties": {
+              "name": false,
+              "type": false,
+              "value": false,
+              "unlisted": false,
+              "checksum": false,
+              "errorCode": false
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "checksum"
+            ]
+          },
+          "then": {
+            "properties": {
+              "operation": {
+                "const": "write-address"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "write-address"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "type": {
+                "not": {
+                  "const": "CHAR"
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "errorCode"
+            ]
+          },
+          "then": {
+            "required": [
+              "outcome"
+            ],
+            "properties": {
+              "outcome": {
+                "const": "refused"
+              }
+            }
+          }
+        }
+      ]
     }
   }
 }

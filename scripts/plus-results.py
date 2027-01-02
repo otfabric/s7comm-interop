@@ -24,6 +24,9 @@ tests/capabilities.tsv, and without FIXTURE for a listed row that matches nothin
 (scripts/client-results.py). What a server refuses is a failure. One
 that tests/known-plus-differences.tsv lists with exactly that reason is a known
 difference; an entry that no longer reproduces fails the run.
+
+A server logs each write that it was asked for. So a write that a client sent and did
+not say, or sent twice, is a failure as well, and so is one in a fixture without writes.
 """
 
 import importlib.util
@@ -31,6 +34,7 @@ import json
 import socket
 import struct
 import sys
+from collections import Counter
 from pathlib import Path
 
 import interop_result
@@ -48,7 +52,9 @@ FIXTURES = ROOT / "fixtures" / "s7commplus"
 # The token of each operation of a fixture. A client that declares it has a way to do it.
 TOKENS = {"session": "plus.session", "reconnect": "plus.session", "wrong-certificate": "plus.session",
           "access-level": "plus.access-level", "list-blocks": "plus.block-list", "browse": "plus.browse",
-          "read": "plus.read", "concurrent-read": "plus.read", "type-by-number": "plus.type-by-number"}
+          "read": "plus.read", "concurrent-read": "plus.read", "type-by-number": "plus.type-by-number",
+          "write": "plus.write", "write-address": "plus.write-address"}
+WRITES = ("write", "write-address")
 TLS_VERSIONS = ("TLSv1.2", "TLSv1.3")
 
 
@@ -102,6 +108,10 @@ def step_problems(expected, seen, device, pin):
     if seen["outcome"] != want:
         return ["%s, want %s" % (outcome(seen), want)]
     operation = expected["operation"]
+    if "errorCode" in expected:
+        # The low 16 bits have the error, signed. The others are not the same from CPU to CPU.
+        code = (int(seen.get("returnValue", "0"), 16) + 0x8000 & 0xFFFF) - 0x8000
+        return [] if code == expected["errorCode"] else ["refused with the error %d, want %d" % (code, expected["errorCode"])]
     if operation == "wrong-certificate" and want == "certificate-refused":
         # A handshake can fail for many reasons. One that is about the certificate names the one it saw.
         error = seen.get("error", "")
@@ -130,13 +140,29 @@ def step_problems(expected, seen, device, pin):
     if operation == "type-by-number":
         out = [] if int(seen.get("type", "0"), 16) else ["no type number"]
         return out + ([] if seen.get("answerOctets", 0) > 0 else ["the answer is empty"])
-    if operation == "reconnect":
+    if operation in ("reconnect", *WRITES):
         return []
     return ["no rule for %s" % operation]
 
 
-def judge(fixture, doc, pin, declared):
-    """(outcome, reason) of one run. declared has the tokens of the client."""
+def asked_problems(fixture, steps, asked):
+    """What is wrong in the writes that the server was asked for: asked counts them by name.
+
+    One for each write that should arrive, however it ends, and none for another value. A
+    refused one may be missing, because the server can refuse it before it has the name.
+    """
+    least, most = Counter(), Counter()
+    for expected, seen in zip(fixture["expectations"], steps):
+        if expected["operation"] in WRITES and seen["outcome"] != "client-unsupported":
+            want = expected.get("outcome", "success")
+            least[expected["name"]] += want in ("success", "timeout", "transport-failure")
+            most[expected["name"]] += want in ("success", "timeout", "transport-failure", "refused")
+    return ["writes of %s that the server was asked for: %d, want %d" % (n, asked[n], least[n] if asked[n] < least[n] else most[n])
+            for n in sorted({*asked, *most}) if not least[n] <= asked[n] <= most[n]]
+
+
+def judge(fixture, doc, pin, declared, asked=Counter()):
+    """(outcome, reason) of one run. declared has the tokens of the client, asked the writes in the server's log."""
     if doc["fixture"] != fixture["id"]:
         return "infra-error", "the document is of the fixture %s" % doc["fixture"]
     if doc["outcome"] != "success":
@@ -155,12 +181,16 @@ def judge(fixture, doc, pin, declared):
             token = TOKENS.get(expected["operation"])
             if token is None or token in declared:
                 failed.append(name + "client-unsupported, and the client declares %s: %s" % (token, seen.get("error", "")))
+            elif expected["operation"] in WRITES:
+                unable.append(name + seen.get("error", "") + "; the steps after it are not judged")
+                break  # They look for the value that was not written.
             else:
                 unable.append(name + seen.get("error", ""))
             continue
         problems = step_problems(expected, seen, fixture["server"]["device"], pin)
         if problems:
             failed.append(name + "; ".join(problems))
+    failed += asked_problems(fixture, doc["steps"], asked)
     if len(doc["steps"]) > len(fixture["expectations"]):
         failed.append("%d steps, the fixture has %d" % (len(doc["steps"]), len(fixture["expectations"])))
     if failed:
@@ -168,16 +198,20 @@ def judge(fixture, doc, pin, declared):
     return ("unsupported", "; ".join(unable)) if unable else ("pass", "")
 
 
-def logged(path, event="server_ready"):
-    """The fields of the first line with that event in a server's log."""
+def events(path, event):
+    """The fields of each line with that event in a server's log."""
     for line in Path(path).read_text(encoding="utf-8").splitlines() if Path(path).exists() else []:
         try:
             fields = json.loads(line)
         except ValueError:
             continue
         if isinstance(fields, dict) and fields.get("event") == event:
-            return fields
-    return {}
+            yield fields
+
+
+def logged(path, event="server_ready"):
+    """The fields of the first one."""
+    return next(events(path, event), {})
 
 
 def fixture_result(reports, client, server, fixture, capabilities):
@@ -201,7 +235,8 @@ def fixture_result(reports, client, server, fixture, capabilities):
     if bad:
         res.update(outcome="infra-error", reason="; ".join(bad)[:300])
         return res
-    res["outcome"], reason = judge(fixture, doc, ready.get("certificate_sha256"), capabilities[client]["client"])
+    asked = Counter(str(e.get("name")) for e in events(path.with_suffix(".server.log"), "write_asked"))
+    res["outcome"], reason = judge(fixture, doc, ready.get("certificate_sha256"), capabilities[client]["client"], asked)
     if reason:
         res["reason"] = reason
     return res

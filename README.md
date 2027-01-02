@@ -121,7 +121,9 @@ make plus-interop            # every client against every server
 
 The images are built from pinned sources and not published; why is in
 [ADR 0007](docs/adr/0007-s7commplus-suite.md). There is no password, no login and
-no session without TLS. Both are software, no controller, and they share sources, so
+no session without TLS. Writes go to the servers of this harness only, and to the
+values that a fixture lists
+([CONTAINER_CONTRACT.md](docs/CONTAINER_CONTRACT.md#writes)). Both are software, no controller, and they share sources, so
 what they agree on is weaker evidence than for classic S7comm:
 [COMPATIBILITY.md](docs/COMPATIBILITY.md#s7comm-plus).
 
@@ -145,6 +147,7 @@ docker run --rm -p 127.0.0.1:4102:102 --read-only \
 | LAD / FBD / STL / SCL execution | **out of scope** | Not a runtime; servers only expose registered areas |
 | Per-CPU / firmware quirk fidelity | **out of scope** | Goal is shared, reproducible interop—not Siemens parity |
 | Optimized S7-1200/1500 DBs in classic S7comm | **out of scope (v1)** | They have no addresses. Access by name is the [S7comm-plus suite](#s7comm-plus) |
+| S7comm-plus writes to a controller | **out of scope** | The suite is a test of simulators. Its clients write to this machine only ([CONTAINER_CONTRACT.md](docs/CONTAINER_CONTRACT.md#writes)) |
 | S7comm-plus with a password, or without TLS | **out of scope** | No adapter offers it ([ADR 0007](docs/adr/0007-s7commplus-suite.md)) |
 | Production PLC simulator | **out of scope** | Test infrastructure only; see [SECURITY.md](SECURITY.md) |
 | Timers / counters areas | **deferred** | Need equivalent semantics on both adapters before schema freeze |
@@ -169,7 +172,7 @@ Potential follow-ups (not blockers for current GHCR consumption):
 | Block upload / download | Outside current memory interop contract |
 | A published client of a third lineage | The `java` adapter is one, and is built locally only; Apache PLC4X would be another |
 | Real-CPU read-only write capture | Recorded for an S7-1200 (CPU 1214C, V4.2: item `0x03`, [COMPATIBILITY.md](docs/COMPATIBILITY.md#write-to-a-read-only-area-0x03-and-0x0a)); an S7-300 or S7-1500 is still open ([#19](https://github.com/otfabric/s7comm-interop/issues/19)) |
-| Evidence of a controller for S7comm-plus | Both references are software with shared sources. Open: whether a CPU gives one type by its number |
+| Evidence of a controller for S7comm-plus | Both references are software with shared sources. Open: whether a CPU gives one type by its number, and what it answers to a write with a wrong checksum |
 
 When closing a TODO, update this table and any related fixture/docs.
 

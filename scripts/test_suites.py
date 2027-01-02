@@ -87,7 +87,7 @@ class Plus(Suite):
         code, results, log = self.run_suite("plus-interop.sh", [])
         self.assertEqual(code, 0, log)
         outcomes = [r["outcome"] for r in results.values()]
-        self.assertEqual({o: outcomes.count(o) for o in set(outcomes)}, {"pass": 21, "unsupported": 12, "known-difference": 5})
+        self.assertEqual({o: outcomes.count(o) for o in set(outcomes)}, {"pass": 47, "unsupported": 26, "known-difference": 9})
         self.assertIn("without TLS", results["plus-tls.java.without-tls"]["reason"])
 
     def broken(self, *cases):
@@ -122,6 +122,26 @@ class Plus(Suite):
             ("plus-python:client-tls", "plus-python", "java", "session", "TLS version"),
             ("plus-python:client-steps", "plus-python", "java", "session", "steps, the fixture has"),
             ("plus-python:client-operation", "plus-python", "java", "scalars", "the client reports step"))
+
+    def test_a_write_that_goes_wrong_fails_the_run(self):
+        self.broken(
+            ("java:server-writes-all", "plus-python", "java", "write-refused", "step 3 write: success, want refused"),
+            ("plus-python:server-writes-all", "java", "plus-python", "write-structures-replayed", "want 1"),
+            ("java:server-no-writes", "java", "java", "write-scalars", "step 1 write: refused 0x8020AB001992FF9C, want success"),
+            ("plus-python:server-writes-beside", "plus-python", "plus-python", "write-scalars", "Scalars.Low: 0, want false"),
+            ("plus-python:client-writes-twice", "plus-python", "java", "write-no-answer",
+             "writes of Faults.Stored that the server was asked for: 2, want 1"),
+            ("java:client-sends-unlisted", "java", "java", "write-refused", "step 1 write: refused 0x8020AB001992FF9C, want not-sent"),
+            ("java:client-sends-nan", "java", "java", "write-not-finite", "step 1 write: success, want not-sent"))
+
+    def test_a_difference_in_writes_that_changes_fails_the_run(self):
+        self.broken(("java:server-no-checksum", "plus-python", "java", "write-checksum", "step 5 write-address: success, want refused"))
+        for what, server, fixture in (("plus-python:server-checks-checksum", "plus-python", "write-checksum"),
+                                      ("plus-python:server-checks-type", "plus-python", "write-type"),
+                                      ("plus-python:client-checks-finite", "java", "write-not-finite")):
+            code, _, log = self.run_suite("plus-interop.sh", ["plus-python"], SERVERS=server, FIXTURE=fixture, FAKE_BREAK=what)
+            self.assertEqual(code, 1, log)
+            self.assertIn("plus.plus-python.%s.%s: it no longer reproduces" % (server, fixture), log)
 
     def test_a_client_that_can_do_more_changes_the_list(self):
         self.broken(("java:client-can-do-more", "java", "plus-python", "type-by-number", "no longer unsupported"))

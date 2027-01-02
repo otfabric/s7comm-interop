@@ -85,14 +85,59 @@ with their capability tokens. `make validate` checks the list and the fixtures, 
 | `other-blocks` | Blocks that are no data blocks: a list leaves them out |
 | `access-refused` | Access level 4, a client without a password |
 | `type-by-number` | One type asked for by its number, not with all types |
+| `write-scalars` | One [write](#writes) of each: Bool, the integers, the bit strings, Real, LReal |
+| `write-durations` | Writes of Time and LTime |
+| `write-structures` | Writes of an element of an array, of members of a structure and of a direct member |
+| `write-structures-replayed` | The same block on a server that only replays types |
+| `write-recorded-structures` | Writes of elements and members in the recorded types of a CPU. The values are made up |
+| `write-refused` | A value that is not listed, a block without a listed value, another type, a name that is not there |
+| `write-type` | A value of another type, sent past the checks of the client library |
+| `write-checksum` | The checksum of the symbol in a write: right, none, wrong |
+| `write-not-finite` | NaN and an infinity, which a client should refuse |
+| `write-no-answer` | The answer to a write never comes |
+| `write-disconnect` | The connection ends after a write |
 
 `scripts/plus-interop.sh` also asks each server for a session without TLS, which a
 server of this suite should end (`plus-tls.<server>.without-tls`). It passes when the
 connection closes and the server's log has the library's reason: a server that crashes
 closes it as well.
 
-The recording is `fixtures/s7commplus/recordings/types_structures.json`, from
-s7commplus-python, under its [MIT licence](../fixtures/s7commplus/recordings/LICENSE).
+The recordings are in `fixtures/s7commplus/recordings/`:
+
+| File | What it is |
+| --- | --- |
+| `types_structures.json` | The types of a CPU, recorded by others. From s7commplus-python, under its [MIT licence](../fixtures/s7commplus/recordings/LICENSE) |
+| `types_made_line.json` | **No recording of a CPU.** The answer of s7comm-java-server 0.2.2 to a request for the types of the block in `write-structures`, made here. The emulator of s7commplus-python cannot declare arrays, and replays it in `write-structures-replayed`. So that fixture shows that one reference can work with the types of the other, and nothing about a controller |
+
+### Writes
+
+A fixture with writes has `schemaVersion` 1.1, requires `plus.write`, and has in `server`:
+
+| Field | Meaning |
+| --- | --- |
+| `writable` | The full names of the values that may be written. A server refuses every other one |
+| `writeFaults` | `name`, `fault` (`no-answer` or `disconnect`) and `stored`: what happens after the server got the write, and whether it stored the value |
+
+and these steps in `expectations`:
+
+| Step | Meaning |
+| --- | --- |
+| `write` | `name`, `type` and `value`, with the call that a library has for a write by name. `unlisted: true` is for a value that `writable` does not list, where the server must refuse |
+| `write-address` | The same at the address of the name, with the type of the fixture and its `checksum`, past the checks of the library |
+
+`errorCode` is the error of a refused step: the low 16 bits of `returnValue`, with a sign.
+A fixture has it only where a reply of a CPU is recorded.
+
+`make validate` holds each such fixture to this: it reads every value of every block
+before the first write and after each write (after `reconnect` where the connection is
+gone), and it expects exactly what the writes so far leave. So a server that changes a
+value beside the one that was written fails.
+
+Time is a number of milliseconds and LTime a text with nanoseconds. Numbers that are
+not finite are the texts `NaN`, `Infinity` and `-Infinity`.
+
+`BindingMarker` in `write-structures` is an array of five made-up DWords that no client may
+write. It is a place for a consumer's test, and has no meaning here.
 
 ## Invalid fixtures (compiler / schema gate)
 

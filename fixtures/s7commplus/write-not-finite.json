@@ -1,0 +1,48 @@
+{
+  "format": "s7comm-interop-plus-fixture",
+  "schemaVersion": "1.1",
+  "id": "write-not-finite",
+  "description": "NaN and an infinity: the client library should refuse them before it sends anything.",
+  "requires": [
+    "plus.session",
+    "plus.read",
+    "plus.write"
+  ],
+  "server": {
+    "device": "1;6ES7 512-1DK01-0AB0 ;V2.9",
+    "accessLevel": 0,
+    "writable": ["Finite.Real", "Finite.LReal"],
+    "blocks": [
+      {
+        "number": 1,
+        "name": "Finite",
+        "members": [{"name": "Real", "type": "REAL", "value": 1.5}, {"name": "LReal", "type": "LREAL", "value": -2.5}]
+      }
+    ]
+  },
+  "expectations": [
+    {
+      "operation": "read",
+      "values": [
+        {"name": "Finite.Real", "type": "REAL", "value": 1.5},
+        {"name": "Finite.LReal", "type": "LREAL", "value": -2.5}
+      ]
+    },
+    {"operation": "write", "name": "Finite.Real", "type": "REAL", "value": "NaN", "outcome": "not-sent"},
+    {
+      "operation": "read",
+      "values": [
+        {"name": "Finite.Real", "type": "REAL", "value": 1.5},
+        {"name": "Finite.LReal", "type": "LREAL", "value": -2.5}
+      ]
+    },
+    {"operation": "write", "name": "Finite.LReal", "type": "LREAL", "value": "-Infinity", "outcome": "not-sent"},
+    {
+      "operation": "read",
+      "values": [
+        {"name": "Finite.Real", "type": "REAL", "value": 1.5},
+        {"name": "Finite.LReal", "type": "LREAL", "value": -2.5}
+      ]
+    }
+  ]
+}

@@ -22,7 +22,9 @@ STATE = Path(os.environ.get("FAKE_STATE", "."))
 PIN = "ab" * 32
 BREAKS = ("server-value", "server-firmware", "server-dies", "server-token", "server-silent", "client-ignores-pin",
           "client-unsupported", "client-token-and-unsupported", "client-value", "client-tls", "client-operation",
-          "client-steps", "client-can-do-more", "client-declares-all", "client-forgets-token", "no-capabilities")
+          "client-steps", "client-can-do-more", "client-declares-all", "client-forgets-token", "no-capabilities",
+          "server-writes-all", "server-no-writes", "server-writes-beside", "server-checks-type", "server-checks-checksum",
+          "server-no-checksum", "client-writes-twice", "client-sends-unlisted", "client-checks-finite", "client-sends-nan")
 
 
 def broken(adapter, what):
@@ -69,9 +71,58 @@ def values(wanted, client, server):
     return out
 
 
-def step(expected, fixture, client, server):
+class Memory:
+    """The values of a fixture that writes, and what the two servers and clients do with a write."""
+
+    def __init__(self, fixture, client, server, log):
+        self.client, self.server, self.log = client, server, log
+        self.values = {v["name"]: v.get("value") for v in fixture["expectations"][0].get("values", [])}
+        self.types = {v["name"]: v["type"] for v in fixture["expectations"][0].get("values", [])}
+        self.writable = fixture["server"].get("writable", [])
+        self.faults = {f["name"]: f for f in fixture["server"].get("writeFaults", [])}
+
+    def refused(self, e, right):
+        """The error of a server that refuses the value, or None."""
+        name, python = e["name"], self.server == "plus-python"
+        other = python and not broken(self.server, "server-checks-type")
+        if broken(self.server, "server-no-writes") or name not in self.writable and not broken(self.server, "server-writes-all"):
+            return 0x8104 if python else 0x8020AB001992FF9C
+        if e["type"] != self.types[name] and not (other and e["type"] != "BOOL"):
+            return 0x8104 if other else 0x8020AB001992FFFE
+        compares = broken(self.server, "server-checks-checksum") if python else not broken(self.server, "server-no-checksum")
+        return 0x8020AB001992FFEF if not right and compares else None
+
+    def write(self, e):
+        name, value, python = e["name"], e["value"], self.client == "plus-python"
+        if e["operation"] == "write-address" and not python:
+            return {"outcome": "client-unsupported", "error": "the library always sends its own type and checksum"}
+        if name not in self.values:
+            return {"outcome": "name-unknown"}
+        finite = value not in ("NaN", "-Infinity") or (broken(self.client, "client-sends-nan") if not python
+                                                     else not broken(self.client, "client-checks-finite"))
+        listed = name in self.writable or e.get("unlisted") or broken(self.client, "client-sends-unlisted")
+        if not finite or not listed or e["operation"] == "write" and e["type"] != self.types[name]:
+            return {"outcome": "not-sent"}
+        for _ in range(2 if broken(self.client, "client-writes-twice") else 1):
+            with open(self.log, "a", encoding="utf-8") as log:
+                log.write(json.dumps({"event": "write_asked", "name": name}) + "\n")
+        error = self.refused(e, "checksum" not in e or e.get("outcome") != "refused")
+        if error:
+            return {"outcome": "refused", "returnValue": "0x%016X" % error}
+        fault = self.faults.get(name)
+        if not fault or fault["stored"]:
+            # 2.5 is the Real that has the octets of the DWord in the fixture write-type.
+            self.values[name] = value if e["type"] == self.types[name] else 2.5
+        if broken(self.server, "server-writes-beside"):
+            self.values[next(n for n in self.values if n != name)] = 0
+        return {"outcome": "success" if not fault else {"no-answer": "timeout", "disconnect": "transport-failure"}[fault["fault"]]}
+
+
+def step(expected, fixture, client, server, memory):
     operation = expected["operation"]
     s = {"operation": operation, "outcome": expected.get("outcome", "success")}
+    if operation in ("write", "write-address"):
+        return dict(s, **memory.write(expected))
     if operation == "session":
         device = fixture["server"]["device"]
         s.update(device=device.replace("V2.9", "V2.8") if broken(server, "server-firmware") else device,
@@ -86,6 +137,8 @@ def step(expected, fixture, client, server):
         s["members"] = expected["members"]
     elif operation == "read":
         s["values"] = values(expected["values"], client, server)
+        if memory.writable:
+            s["values"] = [dict(v, value=memory.values[v["name"]]) for v in s["values"]]
     elif operation == "concurrent-read":
         s["clients"] = [values(expected["values"], client, server)] * expected["clients"]
     elif operation == "wrong-certificate":
@@ -116,12 +169,13 @@ def implementation(name):
     return {"name": name, "adapterVersion": "0", "upstream": "x", "upstreamVersion": "1", "independentEngine": True}
 
 
-def plus_document(client, server, fixture):
+def plus_document(client, server, fixture, log):
     doc = {"schemaVersion": "1.0", "document": "plus-client-result", "implementation": implementation(client),
            "operation": "plus-run-fixture", "target": {"host": "127.0.0.1", "port": 102}, "fixture": fixture["id"]}
     if broken(server, "server-dies"):
         return dict(doc, outcome="transport-failure", error="no connection", steps=[])
-    steps = [step(e, fixture, client, server) for e in fixture["expectations"]]
+    memory = Memory(fixture, client, server, log)
+    steps = [step(e, fixture, client, server, memory) for e in fixture["expectations"]]
     if broken(client, "client-steps"):
         steps.append(dict(steps[0]))
     return dict(doc, outcome="success", steps=[dict(s, index=i) for i, s in enumerate(steps)])
@@ -143,18 +197,21 @@ def run(argv):
     elif command[0] == "print-capabilities":
         print(json.dumps(capabilities(adapter)))
     else:
-        server, _ = json.loads((STATE / after(argv, "--network").partition(":")[2]).read_text())
+        cid = after(argv, "--network").partition(":")[2]
+        server, _ = json.loads((STATE / cid).read_text())
         fixture = after(argv, "--fixture").rpartition("/")[2].partition(".")[0]
         if command[1] == "run-fixture":
             print(json.dumps(classic_document(adapter, fixture)))
         else:
             loaded = json.loads((ROOT / "fixtures" / "s7commplus" / (fixture + ".json")).read_text(encoding="utf-8"))
-            print(json.dumps(plus_document(adapter, server, loaded)))
+            print(json.dumps(plus_document(adapter, server, loaded, STATE / (cid + ".log"))))
 
 
 def logs(cid):
     server, _ = json.loads((STATE / cid).read_text())
     print(json.dumps({"event": "server_ready", "certificate_sha256": PIN}))
+    asked = STATE / (cid + ".log")
+    print(asked.read_text(encoding="utf-8") if asked.exists() else "", end="")
     if server == "java" and not broken(server, "server-silent"):
         print(json.dumps({"event": "security_refused", "detail": "a client without TLS"}))
 

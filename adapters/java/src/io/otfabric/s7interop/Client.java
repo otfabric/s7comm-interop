@@ -68,6 +68,15 @@ final class Client {
         }
     }
 
+    /** The value was refused before anything was sent. */
+    static final class NotSent extends RuntimeException {
+        private static final long serialVersionUID = 1L;
+
+        NotSent(String message) {
+            super(message);
+        }
+    }
+
     /** A piece of work whose failure becomes an outcome. */
     interface Step {
         void run() throws Exception;
@@ -164,6 +173,8 @@ final class Client {
             return Main.OK;
         } catch (Unsupported e) {
             return failed(doc, "client-unsupported", e, null, Main.UNSUPPORTED);
+        } catch (NotSent e) {
+            return failed(doc, "not-sent", e, null, Main.PROTOCOL);
         } catch (S7ItemException e) {
             return failed(doc, item(e.returnCode().code()), e, e.returnCode().code(), Main.PROTOCOL);
         } catch (S7ErrorException e) {

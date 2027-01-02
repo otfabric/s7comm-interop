@@ -11,7 +11,8 @@ outcome interop-probe reports, with an http(s) evidence URL. The two lists of
 the client role must name existing results and operations, and so must
 tests/expected-unsupported.tsv and tests/expected-refusals.tsv, with one entry for a
 result at most and only adapters that the suite runs. tests/plus-cases.tsv must name
-every fixture of fixtures/s7commplus once, with its tokens. The fixtures themselves are validated by fixturectl (make test, make fixtures-check).
+every fixture of fixtures/s7commplus once, with its tokens. One that writes must read
+every value again after each write, and expect what the writes leave. The fixtures themselves are validated by fixturectl (make test, make fixtures-check).
 """
 
 import csv
@@ -26,6 +27,8 @@ client_results = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(client_results)
 OUTCOMES = {"success", "accepted", "address-out-of-range", "write-protected", "unsupported",
             "transport-failure", "protocol-failure"}
+# The operations of a S7comm-plus fixture that write.
+WRITES = ("write", "write-address")
 
 
 def rows(path):
@@ -189,6 +192,7 @@ def plus_problems(root):
         if fixture.get("id") != path.stem:
             out.append("s7commplus/%s: its id is %s" % (path.name, fixture.get("id")))
         out += ["s7commplus/%s: %s" % (path.name, e) for e in schema_errors(schema, fixture)]
+        out += ["s7commplus/%s: %s" % (path.name, e) for e in write_problems(fixture)]
         for block in fixture.get("server", {}).get("blocks", []):
             recorded = block.get("recordedType")
             if recorded and recorded["name"] not in json.loads((folder / recorded["file"]).read_text(encoding="utf-8")):
@@ -208,6 +212,65 @@ def plus_problems(root):
         if not row[3].startswith("https://") or not row[4] or not row[5]:
             out.append("known-plus-differences.tsv: %s: no evidence, reason or note" % row[0])
     return out
+
+
+def leaves(prefix, members):
+    """The full names of the values of a declared block, one for each element of an array."""
+    for m in members:
+        names = [prefix + m["name"]]
+        bounds = m.get("bounds", [])
+        for i in range(0, len(bounds), 2):
+            names = [n + ("[" if i == 0 else ",") + str(k) for n in names for k in range(bounds[i], bounds[i + 1] + 1)]
+        for n in names:
+            n += "]" if bounds else ""
+            yield from leaves(n + ".", m["members"]) if m["type"] == "STRUCT" else [n]
+
+
+def write_problems(fixture):
+    """A fixture that writes reads every value of its blocks before the first write and after each one,
+    and what it expects then is what the writes before it leave."""
+    server, steps = fixture["server"], fixture["expectations"]
+    writable = set(server.get("writable", []))
+    faults = {f["name"]: f for f in server.get("writeFaults", [])}
+    writes = [e for e in steps if e["operation"] in WRITES]
+    if not (writes or writable or faults):
+        return []
+    out = []
+    names = []
+    for b in server["blocks"]:
+        found = leaves("", b["members"]) if "members" in b else [s.get("name", s["path"]) for s in b["recordedType"]["symbols"]]
+        names += ["%s.%s" % (b["name"], n) for n in found]
+    if fixture["schemaVersion"] == "1.0" or "plus.write" not in fixture["requires"]:
+        out.append("writes need schemaVersion 1.1 and plus.write")
+    out += ["writable has %s, which no block has" % n for n in sorted(writable - set(names))]
+    out += ["writeFaults has %s, which is not writable" % n for n in sorted(set(faults) - writable)]
+    if steps[0]["operation"] != "read" or not writes:
+        return out + ["it starts with a read, and then writes"]
+    state = {v["name"]: v.get("value") for v in steps[0]["values"]}
+    if sorted(names) != sorted(v["name"] for v in steps[0]["values"]):
+        out.append("step 0 reads other values than the blocks have")
+    unread = False
+    for index, e in enumerate(steps):
+        want = e.get("outcome", "success")
+        if e["operation"] in WRITES:
+            name = e["name"]
+            if unread:
+                out.append("step %d writes before the values are read again" % index)
+            unread = True
+            fault = {"no-answer": "timeout", "disconnect": "transport-failure"}.get(faults.get(name, {}).get("fault"))
+            if (want in ("timeout", "transport-failure") or fault) and want != fault:
+                out.append("step %d expects %s, and the fault of %s gives %s" % (index, want, name, fault))
+            if e.get("unlisted") and (name in writable or want not in ("refused", "name-unknown")):
+                out.append("step %d: unlisted is for the refusal of a value that is not writable" % index)
+            if name not in writable and not e.get("unlisted") and want != "not-sent":
+                out.append("step %d writes %s, which is not writable" % (index, name))
+            if want == "success" or fault and faults[name]["stored"]:
+                state[name] = e["value"]
+        elif e["operation"] == "read":
+            unread = False
+            if {v["name"]: v.get("value") for v in e["values"]} != state:
+                out.append("step %d expects other values than the writes before it leave" % index)
+    return out + (["the values are not read after the last write"] if unread else [])
 
 
 def schema_errors(schema, doc):

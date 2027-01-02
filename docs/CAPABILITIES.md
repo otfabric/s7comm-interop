@@ -86,10 +86,16 @@ session keys, and none offers one.
 | `plus.recorded-types` | no | yes | (covered) | (covered) | The server replays recorded types |
 | `plus.other-blocks` | no | yes | (covered) | (covered) | Blocks in the program that are no data blocks |
 | `plus.type-by-number` | no | yes | no | yes | One type asked for by its number |
+| `plus.durations` | yes | no | yes | yes | Time and LTime |
+| `plus.write` | yes | yes | yes | yes | Writes of one value by name, to the values that the fixture lists |
+| `plus.write-address` | (covered) | (covered) | no | yes | The client can send a type and a checksum of the fixture's choice |
+| `plus.symbol-checksum` | yes | no | (covered) | (covered) | The server compares the checksum of a symbol in a write |
+| `plus.write-no-answer` | yes | yes | (covered) | (covered) | A fault: the answer to a write never comes |
+| `plus.write-disconnect` | no | yes | (covered) | (covered) | A fault: the connection ends after a write. The Java library has no call that ends one connection |
 
 The fixture `type-by-number` does not require `plus.type-by-number`. So a server
-that refuses such a request shows up as a known difference, and is not skipped. A
-fixture that requires a token the server does not print is `unsupported`; so is a
+that refuses such a request shows up as a known difference, and is not skipped. It is
+the same for `write-checksum` and `plus.symbol-checksum`. A fixture that requires a token the server does not print is `unsupported`; so is a
 step that the client's library cannot do, when the client does not declare the token
 of that step. Both have to be in
 [tests/expected-unsupported.tsv](../tests/expected-unsupported.tsv), as above.

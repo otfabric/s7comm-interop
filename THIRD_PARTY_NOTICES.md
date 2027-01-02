@@ -106,7 +106,9 @@ Its dependencies in the image: cryptography 51.0.1 (Apache-2.0 OR BSD-3-Clause),
 
 `fixtures/s7commplus/recordings/types_structures.json` is a recording from the tests
 of s7commplus-python, commit `f5431f5d08f5a238440b96339bb808d82dfb2129`, under its MIT
-licence, which is beside it.
+licence, which is beside it. `types_made_line.json` in the same folder is not from
+there: it was made here, and is the answer of s7comm-java-server 0.2.2 to a request for
+the types of a block that we made up (`fixtures/s7commplus/write-structures.json`).
 
 ## Base container images
 

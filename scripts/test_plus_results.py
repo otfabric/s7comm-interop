@@ -9,6 +9,7 @@ import socket
 import tempfile
 import threading
 import unittest
+from collections import Counter
 from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -97,6 +98,51 @@ class Judge(unittest.TestCase):
             self.assertEqual((status, reason), ("fail", "step %d %s: client-unsupported, and the client declares %s: no call"
                                                 % (index, e["operation"], pr.TOKENS[e["operation"]])))
             self.assertEqual(pr.judge(FIXTURE, doc, PIN, set())[0], "unsupported")
+
+    WRITES = {"id": "f", "requires": ["plus.write"], "server": {"device": "1;X ;V2.9", "writable": ["A.b"]}, "expectations": [
+        {"operation": "write", "name": "A.b", "type": "INT", "value": 2},
+        {"operation": "write", "name": "A.c", "type": "INT", "value": 2, "outcome": "not-sent"},
+        {"operation": "write", "name": "A.c", "type": "INT", "value": 2, "outcome": "refused", "unlisted": True},
+        {"operation": "write-address", "name": "A.b", "type": "BOOL", "value": True, "outcome": "refused", "errorCode": -2},
+        {"operation": "write", "name": "A.b", "type": "INT", "value": 3, "outcome": "timeout"}]}
+
+    def writes(self, asked, *changes):
+        """The judgement of a run whose steps are as expected, with changes, and a server that was asked for those writes."""
+        doc = document()
+        doc["steps"] = [{"index": i, "operation": e["operation"], "outcome": e.get("outcome", "success")}
+                        for i, e in enumerate(self.WRITES["expectations"])]
+        doc["steps"][3]["returnValue"] = "0x800989001176FFFE"
+        for step, fields in changes:
+            doc["steps"][step].update(fields)
+        return pr.judge(self.WRITES, doc, PIN, DECLARED | {"plus.write"}, Counter(asked))
+
+    def test_writes(self):
+        # A refused write may be missing in the log of the server, and every other one not.
+        for asked in ({"A.b": 3, "A.c": 1}, {"A.b": 2}):
+            self.assertEqual(self.writes(asked), ("pass", ""))
+        for asked, want in (({"A.b": 1}, "writes of A.b that the server was asked for: 1, want 2"),
+                            ({"A.b": 4}, "writes of A.b that the server was asked for: 4, want 3"),
+                            ({"A.b": 3, "A.c": 2}, "writes of A.c that the server was asked for: 2, want 1"),
+                            ({"A.b": 3, "A.d": 1}, "writes of A.d that the server was asked for: 1, want 0")):
+            self.assertEqual(self.writes(asked), ("fail", want))
+
+    def test_every_write_can_fail(self):
+        for step, fields, want in ((0, {"outcome": "refused", "returnValue": "0x0000000000008104"}, "step 0 write: refused 0x0000000000008104, want success"),
+                                   (1, {"outcome": "refused"}, "step 1 write: refused, want not-sent"),
+                                   (2, {"outcome": "success"}, "step 2 write: success, want refused"),
+                                   (3, {"returnValue": "0x0000000000008104"}, "step 3 write-address: refused with the error -32508, want -2"),
+                                   (4, {"outcome": "success"}, "step 4 write: success, want timeout")):
+            self.assertEqual(self.writes({"A.b": 3}, (step, fields)), ("fail", want))
+
+    def test_after_a_write_that_a_library_cannot_do_nothing_is_judged(self):
+        self.assertEqual(self.writes({"A.b": 2}, (3, {"outcome": "client-unsupported", "error": "no call"}), (4, {"outcome": "success"})),
+                         ("unsupported", "step 3 write-address: no call; the steps after it are not judged"))
+        self.assertEqual(self.writes({"A.b": 2}, (3, {"outcome": "client-unsupported", "error": "no call"}), (1, {"outcome": "refused"}))[0], "fail")
+        self.assertEqual(self.writes({"A.b": 2}, (0, {"outcome": "client-unsupported", "error": "no call"}))[0], "fail")
+
+    def test_a_write_in_a_fixture_without_writes_fails(self):
+        self.assertEqual(pr.judge(FIXTURE, document(), PIN, DECLARED, Counter(["A.b"])),
+                         ("fail", "writes of A.b that the server was asked for: 1, want 0"))
 
     def test_a_certificate_error_without_a_known_certificate_proves_nothing(self):
         self.assertEqual(pr.judge(FIXTURE, document(), None, DECLARED)[0], "fail")

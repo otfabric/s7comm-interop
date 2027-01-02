@@ -9,6 +9,8 @@ from pathlib import Path
 from typing import Any
 
 FORMAT = "s7comm-interop-plus-fixture"
+# The steps that write.
+WRITES = ("write", "write-address")
 
 # STEP 7 type -> the name the library has for it, its octets, and how a value is packed.
 TYPES: dict[str, tuple[str, int, str]] = {
@@ -52,6 +54,11 @@ def load(path: str) -> dict[str, Any]:
     return fixture
 
 
+def writable(fixture: dict[str, Any]) -> frozenset[str]:
+    """The full names of the values that a client may write: none, unless the fixture lists them."""
+    return frozenset(fixture["server"].get("writable", []))
+
+
 def pack(type_name: str, value: Any) -> bytes:
     """A value of a fixture in the octets of its type. 64-bit integers are decimal texts there."""
     if type_name == "STRING":
@@ -62,8 +69,10 @@ def pack(type_name: str, value: Any) -> bytes:
         return struct.pack(">HH", 254, len(text) // 2) + text
     if type_name == "CHAR":
         return str(value).encode("latin-1")
+    if type_name == "BOOL":
+        return b"\1" if value else b"\0"
     if type_name in ("REAL", "LREAL"):
-        return struct.pack(TYPES[type_name][2], value)
+        return struct.pack(TYPES[type_name][2], float(value))
     return struct.pack(TYPES[type_name][2], int(value))
 
 

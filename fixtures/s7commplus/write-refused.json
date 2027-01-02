@@ -1,0 +1,109 @@
+{
+  "format": "s7comm-interop-plus-fixture",
+  "schemaVersion": "1.1",
+  "id": "write-refused",
+  "description": "What is not written: a value that the fixture does not list, a value of a block without any, another type, a name that is not there.",
+  "requires": [
+    "plus.session",
+    "plus.read",
+    "plus.write"
+  ],
+  "server": {
+    "device": "1;6ES7 512-1DK01-0AB0 ;V2.9",
+    "accessLevel": 0,
+    "writable": ["Mixed.Listed"],
+    "blocks": [
+      {
+        "number": 1,
+        "name": "Mixed",
+        "members": [{"name": "Listed", "type": "INT", "value": 1}, {"name": "Other", "type": "INT", "value": 2}]
+      },
+      {"number": 2, "name": "Closed", "members": [{"name": "Value", "type": "INT", "value": 3}]}
+    ]
+  },
+  "expectations": [
+    {
+      "operation": "read",
+      "values": [
+        {"name": "Mixed.Listed", "type": "INT", "value": 1},
+        {"name": "Mixed.Other", "type": "INT", "value": 2},
+        {"name": "Closed.Value", "type": "INT", "value": 3}
+      ]
+    },
+    {"operation": "write", "name": "Mixed.Other", "type": "INT", "value": 9, "outcome": "not-sent"},
+    {
+      "operation": "read",
+      "values": [
+        {"name": "Mixed.Listed", "type": "INT", "value": 1},
+        {"name": "Mixed.Other", "type": "INT", "value": 2},
+        {"name": "Closed.Value", "type": "INT", "value": 3}
+      ]
+    },
+    {
+      "operation": "write",
+      "name": "Mixed.Other",
+      "type": "INT",
+      "value": 9,
+      "unlisted": true,
+      "outcome": "refused"
+    },
+    {
+      "operation": "read",
+      "values": [
+        {"name": "Mixed.Listed", "type": "INT", "value": 1},
+        {"name": "Mixed.Other", "type": "INT", "value": 2},
+        {"name": "Closed.Value", "type": "INT", "value": 3}
+      ]
+    },
+    {
+      "operation": "write",
+      "name": "Closed.Value",
+      "type": "INT",
+      "value": 9,
+      "unlisted": true,
+      "outcome": "refused"
+    },
+    {
+      "operation": "read",
+      "values": [
+        {"name": "Mixed.Listed", "type": "INT", "value": 1},
+        {"name": "Mixed.Other", "type": "INT", "value": 2},
+        {"name": "Closed.Value", "type": "INT", "value": 3}
+      ]
+    },
+    {"operation": "write", "name": "Mixed.Listed", "type": "BOOL", "value": true, "outcome": "not-sent"},
+    {
+      "operation": "read",
+      "values": [
+        {"name": "Mixed.Listed", "type": "INT", "value": 1},
+        {"name": "Mixed.Other", "type": "INT", "value": 2},
+        {"name": "Closed.Value", "type": "INT", "value": 3}
+      ]
+    },
+    {
+      "operation": "write",
+      "name": "Mixed.Gone",
+      "type": "INT",
+      "value": 9,
+      "unlisted": true,
+      "outcome": "name-unknown"
+    },
+    {
+      "operation": "read",
+      "values": [
+        {"name": "Mixed.Listed", "type": "INT", "value": 1},
+        {"name": "Mixed.Other", "type": "INT", "value": 2},
+        {"name": "Closed.Value", "type": "INT", "value": 3}
+      ]
+    },
+    {"operation": "write", "name": "Mixed.Listed", "type": "INT", "value": 10},
+    {
+      "operation": "read",
+      "values": [
+        {"name": "Mixed.Listed", "type": "INT", "value": 10},
+        {"name": "Mixed.Other", "type": "INT", "value": 2},
+        {"name": "Closed.Value", "type": "INT", "value": 3}
+      ]
+    }
+  ]
+}

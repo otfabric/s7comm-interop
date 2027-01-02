@@ -109,8 +109,10 @@
         "transport-failure",
         "timeout",
         "protocol-failure",
-        "client-failure"
-      ]
+        "client-failure",
+        "not-sent"
+      ],
+      "description": "not-sent, since 1.1: the library or the adapter refused a write before anything was sent"
     },
     "value": {
       "type": "object",
