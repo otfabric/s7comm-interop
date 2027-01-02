@@ -245,10 +245,10 @@ The release workflow signs both images without a key of its own, with [cosign](h
 cosign verify \
   --certificate-identity https://github.com/otfabric/s7comm-interop/.github/workflows/release.yml@refs/heads/main \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  ghcr.io/otfabric/s7comm-interop-native@sha256:72baa48ac232f283aaa77ffe84e6c23803f5426dcba1ad4eef42ea72d601ac70
+  ghcr.io/otfabric/s7comm-interop-native@sha256:d6bec3a46c0c0fd49c2a62b0dafeac2edb338623ab43d411ae892db2270c4b4c
 ```
 
-That is the image of v0.12.0. The digests of each release are in its `manifest.json`. cosign v2 says "no signatures found", because v3 stores them in another place, and `gh attestation verify` finds nothing either: these images have a signature and no attestation of GitHub. The image of our own stack is the other way round, from the first one after go-s7comm v0.33.0 on.
+That is the image of v0.13.0. The digests of each release are in its `manifest.json`. cosign v2 says "no signatures found", because v3 stores them in another place, and `gh attestation verify` finds nothing either: these images have a signature and no attestation of GitHub. The image of our own stack is the other way round, from the first one after go-s7comm v0.33.0 on.
 
 ## Our own stack
 
