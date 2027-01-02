@@ -28,7 +28,7 @@ FIRST_MEMBER = 9
 FAULTS = ("no-answer", "disconnect")
 
 
-class Emulator(S7CommPlusServer):  # type: ignore[misc]
+class Emulator(S7CommPlusServer):
     """The library's emulator, which stores a write to a listed value and refuses every other one.
 
     The library can make a whole block read only, and no single value. So this class is in
